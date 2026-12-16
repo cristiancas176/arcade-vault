@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
@@ -9,14 +10,21 @@ import type { Game } from "@/lib/games";
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
   const [paused, setPaused] = useState(false);
+  const [over, setOver] = useState(false);
+  const playerName = user?.name ?? "INVITADO";
+
+  const restart = () => {
+    setPaused(false);
+    setOver(false);
+  };
 
   return (
     <div className="av-player fade-in">
-      <div className="player-hud">
+      <div className="player-hud" inert={over}>
         <div className="flex flex-wrap gap-6">
           <div className="hud-stat">
             <div className="l">Jugador</div>
-            <div className="v text-ink">{user?.name ?? "INVITADO"}</div>
+            <div className="v text-ink">{playerName}</div>
           </div>
           <div className="hud-stat">
             <div className="l">Puntuación</div>
@@ -39,7 +47,11 @@ export function GamePlayer({ game }: { game: Game }) {
           >
             {paused ? "REANUDAR" : "PAUSA"}
           </button>
-          <button type="button" className="btn magenta">
+          <button
+            type="button"
+            className="btn magenta"
+            onClick={() => setOver(true)}
+          >
             FIN
           </button>
           <Link href={`/games/${game.id}`} className="btn ghost text-center">
@@ -74,6 +86,8 @@ export function GamePlayer({ game }: { game: Game }) {
           <span>CARGA · 1MB</span>
         </div>
       </div>
+
+      {over && <GameOverModal defaultName={playerName} onRestart={restart} />}
     </div>
   );
 }

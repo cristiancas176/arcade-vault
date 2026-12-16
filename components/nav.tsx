@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
 import { useSession } from "@/components/session-provider";
 
 const LINKS = [
@@ -17,47 +18,119 @@ const LINKS = [
   },
 ];
 
+function NavLink({
+  href,
+  active,
+  onClick,
+  children,
+}: {
+  href: string;
+  active: boolean;
+  onClick?: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      onClick={onClick}
+      className={active ? "active" : undefined}
+      aria-current={active ? "page" : undefined}
+    >
+      {children}
+    </Link>
+  );
+}
+
 export function Nav() {
   const pathname = usePathname();
   const { user, signOut } = useSession();
+  const [open, setOpen] = useState(false);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
+  const close = () => setOpen(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      hamburgerRef.current?.focus();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   return (
-    <nav className="av-nav">
-      <Link href="/" className="logo">
-        <div className="logo-mark" />
-        <div className="logo-text neon-cyan">
-          ARCADE <span className="neon-magenta">VAULT</span>
-        </div>
-      </Link>
-      <div className="links">
-        {LINKS.map(({ href, label, isActive }) => {
-          const active = isActive(pathname);
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={active ? "active" : undefined}
-              aria-current={active ? "page" : undefined}
-            >
-              {label}
-            </Link>
-          );
-        })}
-      </div>
-      <div className="spacer" />
-      <div className="coin-counter">
-        <span className="coin" />
-        <span>CRÉDITOS · 03</span>
-      </div>
-      {user ? (
-        <button type="button" className="btn ghost auth-btn" onClick={signOut}>
-          {user.name} ▾
-        </button>
-      ) : (
-        <Link href="/auth" className="btn auth-btn">
-          Iniciar Sesión
+    <>
+      {/* Tighter gaps than the template on mobile: with its 24px the hamburger overflows at 375px */}
+      <nav className="av-nav max-[840px]:gap-2">
+        <Link href="/" className="logo">
+          <div className="logo-mark" />
+          <div className="logo-text neon-cyan">
+            ARCADE <span className="neon-magenta">VAULT</span>
+          </div>
         </Link>
-      )}
-    </nav>
+        <div className="links">
+          {LINKS.map(({ href, label, isActive }) => (
+            <NavLink key={href} href={href} active={isActive(pathname)}>
+              {label}
+            </NavLink>
+          ))}
+        </div>
+        <div className="spacer" />
+        <div className="coin-counter">
+          <span className="coin" />
+          <span>CRÉDITOS · 03</span>
+        </div>
+        {user ? (
+          <button type="button" className="btn ghost auth-btn" onClick={signOut}>
+            {user.name} ▾
+          </button>
+        ) : (
+          <Link href="/auth" className="btn auth-btn">
+            Iniciar Sesión
+          </Link>
+        )}
+        <button
+          ref={hamburgerRef}
+          type="button"
+          className="btn ghost hamburger"
+          onClick={() => setOpen(true)}
+          aria-label="Menú"
+          aria-expanded={open}
+          aria-controls="mobile-menu"
+        >
+          ≡
+        </button>
+      </nav>
+
+      <div
+        className={`av-mobile-backdrop${open ? " open" : ""}`}
+        onClick={close}
+      />
+      <aside
+        id="mobile-menu"
+        className={`av-mobile-panel${open ? " open" : ""}`}
+        inert={!open}
+      >
+        <div className="pixel neon-cyan mb-4 text-[11px]">MENÚ</div>
+        {LINKS.map(({ href, label, isActive }) => (
+          <NavLink
+            key={href}
+            href={href}
+            active={isActive(pathname)}
+            onClick={close}
+          >
+            {label}
+          </NavLink>
+        ))}
+        <NavLink href="/auth" active={pathname === "/auth"} onClick={close}>
+          {user ? "Cuenta" : "Iniciar Sesión"}
+        </NavLink>
+        <div className="flex-1" />
+        <div className="pixel text-[9px] tracking-[0.16em] text-ink-faint">
+          CRÉDITOS · 03
+        </div>
+      </aside>
+    </>
   );
 }

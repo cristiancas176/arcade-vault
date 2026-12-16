@@ -86,7 +86,7 @@ export function Nav() {
             {user.name} ▾
           </button>
         ) : (
-          <Link href="/auth" className="btn auth-btn">
+          <Link href="/auth" className="btn auth-btn text-center">
             Iniciar Sesión
           </Link>
         )}

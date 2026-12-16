@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { useSession } from "@/components/session-provider";
 
 type Tab = "sign-in" | "sign-up";
@@ -20,6 +20,16 @@ export function AuthForm() {
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+
+  // Routes are hidden instead of unmounted, so the state is reset on the way out
+  useLayoutEffect(() => {
+    return () => {
+      setTab("sign-in");
+      setUsername("");
+      setEmail("");
+      setPassword("");
+    };
+  }, []);
 
   return (
     <div className="av-auth-wrap fade-in">

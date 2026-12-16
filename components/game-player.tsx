@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
@@ -12,6 +12,14 @@ export function GamePlayer({ game }: { game: Game }) {
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const playerName = user?.name ?? "INVITADO";
+
+  // Routes are hidden instead of unmounted, so the state is reset on the way out
+  useLayoutEffect(() => {
+    return () => {
+      setPaused(false);
+      setOver(false);
+    };
+  }, []);
 
   const restart = () => {
     setPaused(false);

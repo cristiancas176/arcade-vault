@@ -82,7 +82,12 @@ export function Nav() {
           <span>CRÉDITOS · 03</span>
         </div>
         {user ? (
-          <button type="button" className="btn ghost auth-btn" onClick={signOut}>
+          // Tighter than the template on mobile, so a 10-character name fits at 375px
+          <button
+            type="button"
+            className="btn ghost auth-btn max-[840px]:ml-0 max-[840px]:px-3"
+            onClick={signOut}
+          >
             {user.name} ▾
           </button>
         ) : (

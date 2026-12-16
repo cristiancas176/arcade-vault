@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Arcade Vault is a platform for playing games online and competing for the highest score. The project's README is in Spanish.
 
-The app is still the unmodified `create-next-app` starter: a single route (`app/page.tsx`) and the root layout. There are no games, scoring, persistence or auth yet, so there are no established patterns for them to follow.
+The app has the global theme, the root layout and a single placeholder route (`app/page.tsx`). The screens to build are prototyped in `references/templates/`. There are no games, scoring, persistence or auth yet, so there are no established patterns for them to follow.
 
 ## Commands
 
@@ -39,4 +39,4 @@ Next.js 16 App Router, React 19, Tailwind CSS 4, strict TypeScript. The `@/*` im
 
 The relevant docs are in `node_modules/next/dist/docs/app/`: `api-reference/config/next-config-js/cacheComponents.md`, `api-reference/config/next-config-js/partialPrefetching.md`, `guides/migrating-to-cache-components.md` and `guides/preserving-ui-state.md`.
 
-Tailwind runs through a Turbopack loader rule in `next.config.ts` (`@tailwindcss/turbopack`), not PostCSS. There is no `postcss.config` or `tailwind.config`; theme tokens are defined in `app/globals.css` with `@theme inline`, backed by CSS variables that switch on `prefers-color-scheme`.
+Tailwind runs through a Turbopack loader rule in `next.config.ts` (`@tailwindcss/turbopack`), not PostCSS. There is no `postcss.config` or `tailwind.config`; theme tokens are CSS variables in `app/globals.css`, exposed as utilities with `@theme inline` (dark only, no light variant). `app/arcade-vault.css` holds the component classes copied from `references/templates/styles.css` (`.btn`, `.card`, `.av-*`...), imported into the `components` layer.

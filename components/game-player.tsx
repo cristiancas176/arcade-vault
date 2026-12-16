@@ -1,0 +1,79 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { useSession } from "@/components/session-provider";
+import type { Game } from "@/lib/games";
+
+/** Visual only: there is no game running, so the HUD values never change. */
+export function GamePlayer({ game }: { game: Game }) {
+  const { user } = useSession();
+  const [paused, setPaused] = useState(false);
+
+  return (
+    <div className="av-player fade-in">
+      <div className="player-hud">
+        <div className="flex flex-wrap gap-6">
+          <div className="hud-stat">
+            <div className="l">Jugador</div>
+            <div className="v text-ink">{user?.name ?? "INVITADO"}</div>
+          </div>
+          <div className="hud-stat">
+            <div className="l">Puntuación</div>
+            <div className="v">0</div>
+          </div>
+          <div className="hud-stat lives">
+            <div className="l">Vidas</div>
+            <div className="v">♥ ♥ ♥</div>
+          </div>
+          <div className="hud-stat level">
+            <div className="l">Nivel</div>
+            <div className="v">01</div>
+          </div>
+        </div>
+        <div className="hud-actions">
+          <button
+            type="button"
+            className="btn yellow"
+            onClick={() => setPaused((value) => !value)}
+          >
+            {paused ? "REANUDAR" : "PAUSA"}
+          </button>
+          <button type="button" className="btn magenta">
+            FIN
+          </button>
+          <Link href={`/games/${game.id}`} className="btn ghost text-center">
+            SALIR
+          </Link>
+        </div>
+      </div>
+
+      <div className="crt">
+        <div className="crt-screen">
+          <div className="game-arena">
+            <div className="grid-floor" />
+            <div className="enemy e1" />
+            <div className="enemy e2" />
+            <div className="enemy e3" />
+            <div className="player-ship" />
+          </div>
+          {paused && (
+            <div className="crt-content z-5 bg-black/60">
+              <div>
+                <div className="pixel neon-yellow text-[22px]">EN PAUSA</div>
+                <div className="mono mt-2.5 text-[11px] tracking-[0.16em] text-ink-dim">
+                  PULSA REANUDAR PARA CONTINUAR
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="crt-bottom">
+          <span className="led">SEÑAL OK</span>
+          <span>{game.title} · CRT-83 · 60 HZ</span>
+          <span>CARGA · 1MB</span>
+        </div>
+      </div>
+    </div>
+  );
+}

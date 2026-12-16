@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Courier_Prime, JetBrains_Mono, Press_Start_2P } from "next/font/google";
 import { SessionProvider } from "@/components/session-provider";
+import { SiteFooter } from "@/components/site-footer";
 import "./globals.css";
 
 // adjustFontFallback is off so that glyphs missing from a font fall through to
@@ -43,7 +44,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div className="av-bg" aria-hidden="true" />
         <div className="av-noise" aria-hidden="true" />
         <div id="root">
-          <SessionProvider>{children}</SessionProvider>
+          <SessionProvider>
+            <main className="av-main">{children}</main>
+            <SiteFooter />
+          </SessionProvider>
         </div>
       </body>
     </html>

@@ -13,10 +13,10 @@ const TABS: { id: Tab; label: string }[] = [
 ];
 
 /** Simulated access: only the username is used, and nothing is sent or checked. */
-export function AuthForm() {
+export function AuthForm({ initialTab }: { initialTab: Tab }) {
   const router = useRouter();
   const { signIn, signOut } = useSession();
-  const [tab, setTab] = useState<Tab>("sign-in");
+  const [tab, setTab] = useState(initialTab);
   const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,12 +24,12 @@ export function AuthForm() {
   // Routes are hidden instead of unmounted, so the state is reset on the way out
   useLayoutEffect(() => {
     return () => {
-      setTab("sign-in");
+      setTab(initialTab);
       setUsername("");
       setEmail("");
       setPassword("");
     };
-  }, []);
+  }, [initialTab]);
 
   return (
     <div className="av-auth-wrap fade-in">

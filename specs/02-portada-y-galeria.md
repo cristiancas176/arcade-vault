@@ -154,6 +154,7 @@ Reglas comunes a todos los pasos:
 - **Sí:** efecto de scroll igual que en la plantilla, para todos los usuarios. Se descartó atender `prefers-reduced-motion` y el caso sin JavaScript.
 - **Sí:** portada igual con y sin sesión. Es fiel a la plantilla y permite que casi todo sean Server Components.
 - **Sí:** actividad como constantes en `lib/activity.ts`, con las cifras de la plantilla.
+- **Sí:** mostrar las 7 puntuaciones también en móvil. Se quita el límite de altura de la plantilla, que ahí ocultaba cuatro.
 - **No:** derivar la actividad de `seededScores`. Se acepta que no coincida con las tablas del Salón.
 - **Sí:** un componente por bloque, en `components/` y sin subcarpetas, como el resto del proyecto.
 - **No:** copiar entero el nuevo `styles.css`. Más de la mitad de lo que añade es del mando y de "Acerca de".

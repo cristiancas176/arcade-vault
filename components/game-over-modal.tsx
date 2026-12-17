@@ -63,7 +63,7 @@ export function GameOverModal({
           <button type="button" className="btn" onClick={onRestart}>
             JUGAR DE NUEVO
           </button>
-          <Link href="/" className="btn magenta text-center">
+          <Link href="/games" className="btn magenta text-center">
             VOLVER AL VAULT
           </Link>
         </div>

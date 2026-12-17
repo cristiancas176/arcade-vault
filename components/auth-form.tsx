@@ -60,7 +60,7 @@ export function AuthForm() {
           onSubmit={(event) => {
             event.preventDefault();
             signIn(username);
-            router.push("/");
+            router.push("/games");
           }}
         >
           <div className="field">
@@ -106,7 +106,7 @@ export function AuthForm() {
         </form>
 
         <Link
-          href="/"
+          href="/games"
           className="btn ghost mt-2.5 w-full text-center"
           onClick={signOut}
         >

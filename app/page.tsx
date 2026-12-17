@@ -2,6 +2,7 @@ import { HomeActivity } from "@/components/home-activity";
 import { HomeFeatures } from "@/components/home-features";
 import { HomeGames } from "@/components/home-games";
 import { HomeHero } from "@/components/home-hero";
+import { HomePricing } from "@/components/home-pricing";
 import { HomeStats } from "@/components/home-stats";
 
 export default function HomePage() {
@@ -12,6 +13,7 @@ export default function HomePage() {
       <HomeGames />
       <HomeStats />
       <HomeActivity />
+      <HomePricing />
     </div>
   );
 }

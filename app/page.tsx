@@ -1,5 +1,9 @@
-import { Library } from "@/components/library";
+import { HomeHero } from "@/components/home-hero";
 
 export default function HomePage() {
-  return <Library />;
+  return (
+    <div className="home fade-in">
+      <HomeHero />
+    </div>
+  );
 }

@@ -4,10 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 /** Section that fades in the first time it is scrolled into view, and then stays visible. */
 export function Reveal({
+  as: Tag = "section",
   className,
+  "aria-hidden": ariaHidden,
   children,
 }: {
+  as?: "section" | "div";
   className: string;
+  "aria-hidden"?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -27,8 +31,13 @@ export function Reveal({
   }, [revealed]);
 
   return (
-    <section ref={ref} className={`${className} reveal${revealed ? " in" : ""}`}>
+    <Tag
+      // The observer only needs an HTMLElement; the cast lets one ref serve both tags
+      ref={ref as React.Ref<HTMLDivElement>}
+      className={`${className} reveal${revealed ? " in" : ""}`}
+      aria-hidden={ariaHidden}
+    >
       {children}
-    </section>
+    </Tag>
   );
 }

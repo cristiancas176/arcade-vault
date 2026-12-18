@@ -1,6 +1,7 @@
 # SPEC 02 — Portada y galería de juegos en `/games`
 
 > **Estado:** Implementado
+> **Estado:** Aprobado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-17
 > **Objetivo:** Estrenar en `/` la portada de `references/templates/home-about/home.jsx` y mover la biblioteca de juegos a `/games`.

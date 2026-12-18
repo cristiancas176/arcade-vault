@@ -22,6 +22,11 @@ const LINKS = [
     label: "Salón de la Fama",
     isActive: (path: string) => path === "/hall-of-fame",
   },
+  {
+    href: "/about",
+    label: "Acerca de",
+    isActive: (path: string) => path === "/about",
+  },
 ];
 
 function NavLink({
@@ -76,7 +81,8 @@ export function Nav() {
             ARCADE <span className="neon-magenta">VAULT</span>
           </div>
         </Link>
-        <div className="links min-[841px]:max-[1220px]:ml-2">
+        {/* With four links, 841px also needs narrower link padding (the template's 14px overflows by 4px) */}
+        <div className="links min-[841px]:max-[1220px]:ml-2 min-[841px]:max-[1220px]:[&_a]:px-2.5 min-[841px]:max-[1220px]:[&_a]:after:inset-x-2.5">
           {LINKS.map(({ href, label, isActive }) => (
             <NavLink key={href} href={href} active={isActive(pathname)}>
               {label}

@@ -6,15 +6,14 @@ import { sendContactMessage, type ContactState } from "@/lib/contact";
 const EMPTY_FORM = { name: "", email: "", message: "" };
 const INITIAL_STATE: ContactState = { status: "idle" };
 
-export function ContactForm() {
+/** Contact form of the about page. `onReset` asks the parent to remount it empty and idle. */
+export function ContactForm({ onReset }: { onReset: () => void }) {
   const [state, formAction, isPending] = useActionState(sendContactMessage, INITIAL_STATE);
   // Fields are controlled so React 19 does not clear them after the action, and an error keeps them
   const [form, setForm] = useState(EMPTY_FORM);
   const [shake, setShake] = useState(false);
-  // Result already dismissed with ENVIAR OTRO MENSAJE
-  const [dismissed, setDismissed] = useState<ContactState | null>(null);
 
-  const sentName = state.status === "sent" && state !== dismissed ? state.name : null;
+  const sentName = state.status === "sent" ? state.name : null;
 
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     // Cancelling the submit event also stops React from running the action
@@ -104,14 +103,7 @@ export function ContactForm() {
               <span className="caret">_</span>
             </div>
             <div className="mt-4.5">
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={() => {
-                  setDismissed(state);
-                  setForm(EMPTY_FORM);
-                }}
-              >
+              <button className="btn ghost" type="button" onClick={onReset}>
                 ENVIAR OTRO MENSAJE
               </button>
             </div>

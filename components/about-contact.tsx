@@ -1,7 +1,20 @@
+"use client";
+
+import { useLayoutEffect, useState } from "react";
 import { ContactForm } from "@/components/contact-form";
 import { Reveal } from "@/components/reveal";
 
 export function AboutContact() {
+  // Changing the key remounts the form: empty fields and the action state back to idle
+  const [formKey, setFormKey] = useState(0);
+  const resetForm = () => setFormKey((key) => key + 1);
+
+  // Leaving /about hides the route instead of unmounting it; start over when coming back.
+  // Reveal sits outside the key, so the block stays revealed.
+  useLayoutEffect(() => {
+    return () => setFormKey((key) => key + 1);
+  }, []);
+
   return (
     <Reveal className="about-contact">
       <div className="contact-grid">
@@ -28,7 +41,7 @@ export function AboutContact() {
           </div>
         </div>
 
-        <ContactForm />
+        <ContactForm key={formKey} onReset={resetForm} />
       </div>
     </Reveal>
   );

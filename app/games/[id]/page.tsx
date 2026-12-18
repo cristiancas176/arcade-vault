@@ -53,7 +53,7 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
             <Link href={`/games/${game.id}/play`} className="btn xl pulse text-center">
               ▶ JUGAR AHORA
             </Link>
-            <Link href="/" className="btn ghost lg text-center">
+            <Link href="/games" className="btn ghost lg text-center">
               VOLVER AL VAULT
             </Link>
           </div>

@@ -8,7 +8,7 @@ export default function NotFound() {
         <div className="sub">
           ESTE CARTUCHO NO EXISTE <span className="blink">_</span>
         </div>
-        <Link href="/" className="btn lg mt-10">
+        <Link href="/games" className="btn lg mt-10">
           VOLVER AL VAULT
         </Link>
       </section>

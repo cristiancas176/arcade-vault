@@ -8,8 +8,14 @@ import { useSession } from "@/components/session-provider";
 const LINKS = [
   {
     href: "/",
+    label: "Inicio",
+    isActive: (path: string) => path === "/",
+  },
+  {
+    href: "/games",
     label: "Biblioteca",
-    isActive: (path: string) => path === "/" || path.startsWith("/games/"),
+    isActive: (path: string) =>
+      path === "/games" || path.startsWith("/games/"),
   },
   {
     href: "/hall-of-fame",
@@ -61,15 +67,16 @@ export function Nav() {
 
   return (
     <>
-      {/* Tighter gaps than the template on mobile: with its 24px the hamburger overflows at 375px */}
-      <nav className="av-nav max-[840px]:gap-2">
+      {/* Tighter gaps than the template on mobile: with its 24px the hamburger overflows at 375px.
+          Also tighter up to 1220px, where the three links do not fit with the template's spacing. */}
+      <nav className="av-nav max-[840px]:gap-2 min-[841px]:max-[1220px]:gap-3">
         <Link href="/" className="logo">
           <div className="logo-mark" />
           <div className="logo-text neon-cyan">
             ARCADE <span className="neon-magenta">VAULT</span>
           </div>
         </Link>
-        <div className="links">
+        <div className="links min-[841px]:max-[1220px]:ml-2">
           {LINKS.map(({ href, label, isActive }) => (
             <NavLink key={href} href={href} active={isActive(pathname)}>
               {label}
@@ -85,13 +92,13 @@ export function Nav() {
           // Tighter than the template on mobile, so a 10-character name fits at 375px
           <button
             type="button"
-            className="btn ghost auth-btn max-[840px]:ml-0 max-[840px]:px-3"
+            className="btn ghost auth-btn max-[840px]:ml-0 max-[840px]:px-3 min-[841px]:max-[1220px]:ml-0"
             onClick={signOut}
           >
             {user.name} ▾
           </button>
         ) : (
-          <Link href="/auth" className="btn auth-btn text-center">
+          <Link href="/auth" className="btn auth-btn text-center min-[841px]:max-[1220px]:ml-0">
             Iniciar Sesión
           </Link>
         )}

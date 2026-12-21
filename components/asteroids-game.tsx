@@ -345,8 +345,7 @@ const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "Space"]);
 
 function isTextField(target: EventTarget | null) {
   return (
-    target instanceof HTMLElement &&
-    target.matches("input, textarea, select")
+    target instanceof HTMLElement && target.matches("input, textarea, select")
   );
 }
 
@@ -402,11 +401,7 @@ function drawStartScreen(ctx: CanvasRenderingContext2D) {
   ctx.fillStyle = "rgba(255,255,255,0.65)";
   ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 22);
   ctx.font = "14px monospace";
-  ctx.fillText(
-    "← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR",
-    W / 2,
-    H / 2 + 52,
-  );
+  ctx.fillText("← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR", W / 2, H / 2 + 52);
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -672,8 +667,7 @@ export function AsteroidsGame({
       }
 
       // Level cleared (killShip may have ended the game already)
-      if (phase === "playing" && !dying && asteroids.length === 0)
-        nextLevel(s);
+      if (phase === "playing" && !dying && asteroids.length === 0) nextLevel(s);
     };
 
     // ── Draw ──
@@ -696,6 +690,8 @@ export function AsteroidsGame({
       if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
       if (phase === "gameover") return;
       e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      if (pausedRef.current) return;
       if (!keys[e.code]) justPressed[e.code] = true;
       keys[e.code] = true;
     };
@@ -718,6 +714,15 @@ export function AsteroidsGame({
     let lastTime: number | null = null;
     let rafId = 0;
     const loop = (ts: number) => {
+      if (pausedRef.current) {
+        // Keep the last frame on screen. Without a previous timestamp the first
+        // dt after resuming is 0, so the scene does not jump.
+        keys = {};
+        justPressed = {};
+        lastTime = null;
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
       const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, 0.05);
       lastTime = ts;
       update(dt);

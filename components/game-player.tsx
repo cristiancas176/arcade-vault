@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AsteroidsGame,
   type AsteroidsControls,
@@ -35,6 +35,35 @@ export function GamePlayer({ game }: { game: Game }) {
       setOver(false);
     };
   }, []);
+
+  // Pause shortcuts. Effects are cleaned up when the route is hidden, so they
+  // only listen while the player is visible.
+  useEffect(() => {
+    if (!playable || phase !== "playing") return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyP" || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.matches("input, textarea, select")
+      )
+        return;
+      setPaused((value) => !value);
+    };
+    // Switching tabs pauses the game: it is still paused when the user returns
+    const onVisibilityChange = () => {
+      if (document.hidden) setPaused(true);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [playable, phase]);
 
   const restart = () => {
     setPaused(false);

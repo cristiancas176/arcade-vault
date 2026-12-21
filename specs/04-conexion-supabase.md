@@ -1,6 +1,6 @@
 # SPEC 04 — Conexión de la aplicación con Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01
 > **Fecha:** 2026-12-21
 > **Objetivo:** Dejar la aplicación conectada al proyecto remoto de Supabase, con un cliente para el navegador y otro para el servidor listos para las siguientes specs.

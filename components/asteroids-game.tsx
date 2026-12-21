@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useImperativeHandle, useRef } from "react";
 
 // Port of references/started-games/02-asteroids/game.js. The classes hold no
 // global state: they receive the context or the pressed keys they need.
@@ -315,17 +315,132 @@ class Particle {
   }
 }
 
-// Used by the game loop (step 3); exported only to keep them referenced.
-export const ASTEROIDS_INTERNALS = {
-  POWERUP_DROP_CHANCE,
-  POWERUP_DURATION,
-  POINTS,
-  dist,
+// ── Public types ─────────────────────────────────────────────────────────────
+export type AsteroidsPhase = "idle" | "playing" | "gameover";
+
+export type AsteroidsStats = { score: number; lives: number; level: number };
+
+/** Imperative control, exposed through the `ref` prop */
+export type AsteroidsControls = {
+  /** idle → playing */
+  start(): void;
+  /** New game, straight to playing */
+  restart(): void;
+  /** playing → gameover (FIN button) */
+  end(): void;
 };
 
-// ── Component (minimal for now: draws one frame of each piece) ───────────────
-export function AsteroidsGame() {
+export type AsteroidsGameProps = {
+  ref: React.Ref<AsteroidsControls>;
+  paused: boolean;
+  /** Called when any value changes */
+  onStats: (stats: AsteroidsStats) => void;
+  /** Called when the phase changes */
+  onPhase: (phase: AsteroidsPhase) => void;
+  /** Called once per game */
+  onGameOver: (finalScore: number) => void;
+};
+
+const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "Space"]);
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    target.matches("input, textarea, select")
+  );
+}
+
+// ── Drawing helpers ──────────────────────────────────────────────────────────
+function drawLifeIcon(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-Math.PI / 2);
+  ctx.strokeStyle = "#fff";
+  ctx.lineWidth = 1.2;
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  ctx.moveTo(9, 0);
+  ctx.lineTo(-6, -5);
+  ctx.lineTo(-3, 0);
+  ctx.lineTo(-6, 5);
+  ctx.closePath();
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawHUD(
+  ctx: CanvasRenderingContext2D,
+  stats: AsteroidsStats,
+  tripleShot: number,
+) {
+  ctx.fillStyle = "#fff";
+  ctx.font = "15px monospace";
+  ctx.textBaseline = "alphabetic";
+
+  ctx.textAlign = "left";
+  ctx.fillText(`SCORE  ${stats.score}`, 14, 26);
+
+  ctx.textAlign = "center";
+  ctx.fillText(`NIVEL ${stats.level}`, W / 2, 26);
+
+  for (let i = 0; i < stats.lives; i++) drawLifeIcon(ctx, W - 16 - i * 22, 18);
+
+  if (tripleShot > 0) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#0ff";
+    ctx.fillText(`3x  ${tripleShot.toFixed(1)}s`, 14, 46);
+  }
+}
+
+function drawStartScreen(ctx: CanvasRenderingContext2D) {
+  ctx.textAlign = "center";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 46px monospace";
+  ctx.fillText("ASTEROIDES", W / 2, H / 2 - 18);
+  ctx.font = "18px monospace";
+  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 22);
+  ctx.font = "14px monospace";
+  ctx.fillText(
+    "← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR",
+    W / 2,
+    H / 2 + 52,
+  );
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+export function AsteroidsGame({
+  ref,
+  paused,
+  onStats,
+  onPhase,
+  onGameOver,
+}: AsteroidsGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The effect below reads the props through refs, so the loop never restarts
+  const onStatsRef = useRef(onStats);
+  const onPhaseRef = useRef(onPhase);
+  const onGameOverRef = useRef(onGameOver);
+  const pausedRef = useRef(paused);
+  const controlsRef = useRef<AsteroidsControls | null>(null);
+
+  useEffect(() => {
+    onStatsRef.current = onStats;
+    onPhaseRef.current = onPhase;
+    onGameOverRef.current = onGameOver;
+    pausedRef.current = paused;
+  }, [onStats, onPhase, onGameOver, paused]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => controlsRef.current?.start(),
+      restart: () => controlsRef.current?.restart(),
+      end: () => controlsRef.current?.end(),
+    }),
+    [],
+  );
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -339,19 +454,288 @@ export function AsteroidsGame() {
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = "#000";
-    ctx.fillRect(0, 0, W, H);
+    // ── Game state (lives only inside this effect) ──
+    let keys: Keys = {};
+    let justPressed: Keys = {};
+    let phase: AsteroidsPhase = "idle";
+    let ship: Ship | null = null;
+    let bullets: Bullet[] = [];
+    let asteroids: Asteroid[] = [];
+    let particles: Particle[] = [];
+    let powerUps: PowerUp[] = [];
+    let score = 0;
+    let lives = 3;
+    let level = 1;
+    let dying = false; // ship destroyed, waiting to respawn
+    let deadTimer = 0;
+    let powerUpSpawned = false;
+    let killsSinceSpawn = 0;
+    let lastStats: AsteroidsStats | null = null;
 
-    const ship = new Ship();
-    ship.invincible = 0;
-    ship.thrusting = true;
-    new Asteroid(150, 150, 3).draw(ctx);
-    new Asteroid(650, 420, 2).draw(ctx);
-    new Asteroid(600, 120, 1).draw(ctx);
-    new PowerUp(250, 450).draw(ctx);
-    new Bullet(W / 2, H / 2 - 60, -Math.PI / 2).draw(ctx);
-    new Particle(W / 2 + 80, H / 2 + 60).draw(ctx);
-    ship.draw(ctx);
+    const pressed = (code: string) => {
+      const val = justPressed[code];
+      justPressed[code] = false;
+      return val;
+    };
+
+    const emitStats = () => {
+      if (
+        lastStats &&
+        lastStats.score === score &&
+        lastStats.lives === lives &&
+        lastStats.level === level
+      )
+        return;
+      lastStats = { score, lives, level };
+      onStatsRef.current(lastStats);
+    };
+
+    const setPhase = (next: AsteroidsPhase) => {
+      phase = next;
+      onPhaseRef.current(next);
+    };
+
+    const spawnAsteroids = (count: number) => {
+      const SAFE_DIST = 130;
+      for (let i = 0; i < count; i++) {
+        let x: number, y: number;
+        do {
+          x = rand(0, W);
+          y = rand(0, H);
+        } while (Math.hypot(x - W / 2, y - H / 2) < SAFE_DIST);
+        asteroids.push(new Asteroid(x, y, 3));
+      }
+    };
+
+    const explode = (x: number, y: number, count = 8) => {
+      for (let i = 0; i < count; i++) particles.push(new Particle(x, y));
+    };
+
+    // Start screen: drifting asteroids, no ship
+    const initIdle = () => {
+      ship = null;
+      bullets = [];
+      asteroids = [];
+      particles = [];
+      powerUps = [];
+      score = 0;
+      lives = 3;
+      level = 1;
+      dying = false;
+      spawnAsteroids(5);
+    };
+
+    const startGame = () => {
+      ship = new Ship();
+      bullets = [];
+      asteroids = [];
+      particles = [];
+      powerUps = [];
+      powerUpSpawned = false;
+      killsSinceSpawn = 0;
+      score = 0;
+      lives = 3;
+      level = 1;
+      dying = false;
+      keys = {};
+      justPressed = {};
+      spawnAsteroids(4);
+      setPhase("playing");
+      emitStats();
+    };
+
+    const finishGame = () => {
+      keys = {};
+      justPressed = {};
+      setPhase("gameover");
+      emitStats();
+      onGameOverRef.current(score);
+    };
+
+    const nextLevel = (s: Ship) => {
+      level++;
+      bullets = [];
+      particles = [];
+      powerUps = [];
+      powerUpSpawned = false;
+      killsSinceSpawn = 0;
+      s.reset();
+      spawnAsteroids(3 + level);
+    };
+
+    const killShip = (s: Ship) => {
+      explode(s.x, s.y, 14);
+      s.dead = true;
+      lives--;
+      if (lives <= 0) {
+        finishGame();
+      } else {
+        dying = true;
+        deadTimer = 2;
+      }
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+    };
+
+    // ── Update ──
+    const update = (dt: number) => {
+      if (phase === "idle") {
+        if (pressed("Space")) {
+          startGame();
+          return;
+        }
+        asteroids.forEach((a) => a.update(dt));
+        return;
+      }
+
+      if (phase === "gameover") {
+        particles.forEach((p) => p.update(dt));
+        particles = particles.filter((p) => !p.dead);
+        return;
+      }
+
+      const s = ship;
+      if (!s) return;
+
+      if (dying) {
+        deadTimer -= dt;
+        particles.forEach((p) => p.update(dt));
+        particles = particles.filter((p) => !p.dead);
+        asteroids.forEach((a) => a.update(dt));
+        if (deadTimer <= 0) {
+          dying = false;
+          s.reset();
+        }
+        return;
+      }
+
+      // Shoot
+      if (pressed("Space")) bullets.push(...s.tryShoot());
+
+      s.update(dt, keys);
+      bullets.forEach((b) => b.update(dt));
+      asteroids.forEach((a) => a.update(dt));
+      particles.forEach((p) => p.update(dt));
+      powerUps.forEach((p) => p.update(dt));
+
+      bullets = bullets.filter((b) => !b.dead);
+      particles = particles.filter((p) => !p.dead);
+      powerUps = powerUps.filter((p) => !p.dead);
+
+      for (const p of powerUps) {
+        if (!p.dead && dist(s, p) < s.radius + p.radius) {
+          p.dead = true;
+          s.tripleShot = POWERUP_DURATION;
+        }
+      }
+
+      // Bullet vs asteroid
+      const newAsteroids: Asteroid[] = [];
+      for (const b of bullets) {
+        for (const a of asteroids) {
+          if (!a.dead && !b.dead && dist(b, a) < a.radius) {
+            b.dead = true;
+            a.dead = true;
+            score += POINTS[a.size];
+            explode(a.x, a.y, a.size * 5);
+            newAsteroids.push(...a.split());
+            if (!powerUpSpawned) {
+              killsSinceSpawn++;
+              const guaranteed = killsSinceSpawn >= 5;
+              if (guaranteed || Math.random() < POWERUP_DROP_CHANCE) {
+                powerUps.push(new PowerUp(a.x, a.y));
+                powerUpSpawned = true;
+              }
+            }
+          }
+        }
+      }
+      asteroids = asteroids.filter((a) => !a.dead).concat(newAsteroids);
+      bullets = bullets.filter((b) => !b.dead);
+
+      // Ship vs asteroid
+      if (s.invincible <= 0) {
+        for (const a of asteroids) {
+          if (dist(s, a) < s.radius + a.radius * 0.82) {
+            killShip(s);
+            break;
+          }
+        }
+      }
+
+      // Level cleared (killShip may have ended the game already)
+      if (phase === "playing" && !dying && asteroids.length === 0)
+        nextLevel(s);
+    };
+
+    // ── Draw ──
+    const draw = () => {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, W, H);
+
+      particles.forEach((p) => p.draw(ctx));
+      asteroids.forEach((a) => a.draw(ctx));
+      powerUps.forEach((p) => p.draw(ctx));
+      bullets.forEach((b) => b.draw(ctx));
+      ship?.draw(ctx);
+
+      drawHUD(ctx, { score, lives, level }, ship?.tripleShot ?? 0);
+      if (phase === "idle") drawStartScreen(ctx);
+    };
+
+    // ── Input ──
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      if (!keys[e.code]) justPressed[e.code] = true;
+      keys[e.code] = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keys[e.code] = false;
+    };
+    const onBlur = () => {
+      keys = {};
+      justPressed = {};
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+
+    // ── Loop ──
+    initIdle();
+    onPhaseRef.current("idle");
+    emitStats();
+
+    let lastTime: number | null = null;
+    let rafId = 0;
+    const loop = (ts: number) => {
+      const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, 0.05);
+      lastTime = ts;
+      update(dt);
+      draw();
+      emitStats();
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      keys = {};
+      justPressed = {};
+      controlsRef.current = null;
+    };
   }, []);
 
   return (

@@ -1,20 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useState } from "react";
-import { AsteroidsGame } from "@/components/asteroids-game";
+import { useLayoutEffect, useRef, useState } from "react";
+import {
+  AsteroidsGame,
+  type AsteroidsControls,
+  type AsteroidsPhase,
+  type AsteroidsStats,
+} from "@/components/asteroids-game";
 import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
-const noop = () => {};
+const INITIAL_STATS: AsteroidsStats = { score: 0, lives: 3, level: 1 };
 
 /** Games with `playable` run for real on a canvas; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
+  const [stats, setStats] = useState(INITIAL_STATS);
+  const [phase, setPhase] = useState<AsteroidsPhase>("idle");
+  const [finalScore, setFinalScore] = useState(0);
+  const controlsRef = useRef<AsteroidsControls>(null);
   const playerName = user?.name ?? "INVITADO";
+  const playable = game.playable === true;
+  // The mock-ups have no phases: their buttons are always active
+  const canAct = !playable || phase === "playing";
 
   // Routes are hidden instead of unmounted, so the state is reset on the way out
   useLayoutEffect(() => {
@@ -27,6 +39,18 @@ export function GamePlayer({ game }: { game: Game }) {
   const restart = () => {
     setPaused(false);
     setOver(false);
+    controlsRef.current?.restart();
+  };
+
+  const finish = () => {
+    if (playable) controlsRef.current?.end();
+    else setOver(true);
+  };
+
+  const handleGameOver = (score: number) => {
+    setFinalScore(score);
+    setPaused(false);
+    setOver(true);
   };
 
   return (
@@ -39,29 +63,39 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat">
             <div className="l">Puntuación</div>
-            <div className="v">0</div>
+            <div className="v">{stats.score}</div>
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">♥ ♥ ♥</div>
+            <div className="v">
+              {stats.lives > 0
+                ? Array.from({ length: stats.lives }, () => "♥").join(" ")
+                : "\u00a0"}
+            </div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
-            <div className="v">01</div>
+            <div className="v">{String(stats.level).padStart(2, "0")}</div>
           </div>
         </div>
         <div className="hud-actions">
           <button
             type="button"
             className="btn yellow"
-            onClick={() => setPaused((value) => !value)}
+            disabled={!canAct}
+            onClick={(event) => {
+              // Otherwise the button keeps the focus and Space would toggle it again
+              event.currentTarget.blur();
+              setPaused((value) => !value);
+            }}
           >
             {paused ? "REANUDAR" : "PAUSA"}
           </button>
           <button
             type="button"
             className="btn magenta"
-            onClick={() => setOver(true)}
+            disabled={!canAct}
+            onClick={finish}
           >
             FIN
           </button>
@@ -73,13 +107,13 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          {game.playable ? (
+          {playable ? (
             <AsteroidsGame
-              ref={null}
+              ref={controlsRef}
               paused={paused}
-              onStats={noop}
-              onPhase={noop}
-              onGameOver={noop}
+              onStats={setStats}
+              onPhase={setPhase}
+              onGameOver={handleGameOver}
             />
           ) : (
             <div className="game-arena">
@@ -108,7 +142,13 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
-      {over && <GameOverModal defaultName={playerName} onRestart={restart} />}
+      {over && (
+        <GameOverModal
+          defaultName={playerName}
+          score={playable ? finalScore : 0}
+          onRestart={restart}
+        />
+      )}
     </div>
   );
 }

@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { useLayoutEffect, useState } from "react";
+import { AsteroidsGame } from "@/components/asteroids-game";
 import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
-/** Visual only: there is no game running, so the HUD values never change. */
+const noop = () => {};
+
+/** Games with `playable` run for real on a canvas; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
   const [paused, setPaused] = useState(false);
@@ -70,13 +73,23 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor" />
-            <div className="enemy e1" />
-            <div className="enemy e2" />
-            <div className="enemy e3" />
-            <div className="player-ship" />
-          </div>
+          {game.playable ? (
+            <AsteroidsGame
+              ref={null}
+              paused={paused}
+              onStats={noop}
+              onPhase={noop}
+              onGameOver={noop}
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor" />
+              <div className="enemy e1" />
+              <div className="enemy e2" />
+              <div className="enemy e3" />
+              <div className="player-ship" />
+            </div>
+          )}
           {paused && (
             <div className="crt-content z-5 bg-black/60">
               <div>

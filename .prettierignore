@@ -1,0 +1,13 @@
+# Generated
+package-lock.json
+skills-lock.json
+
+# Block managed by `next dev`
+AGENTS.md
+
+# Installed skills
+.agents/
+.claude/skills/
+
+# Prototypes kept as visual reference, not app code
+references/

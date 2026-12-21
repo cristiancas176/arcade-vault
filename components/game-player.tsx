@@ -33,6 +33,9 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => {
       setPaused(false);
       setOver(false);
+      setStats(INITIAL_STATS);
+      setPhase("idle");
+      setFinalScore(0);
     };
   }, []);
 

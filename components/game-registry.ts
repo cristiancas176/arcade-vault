@@ -1,0 +1,19 @@
+// The only place that knows which component runs each playable game. A game is
+// real when it is `playable` in the catalog and also has an entry here.
+
+import type { ComponentType } from "react";
+import { AsteroidsGame } from "@/components/asteroids-game";
+import type { GameProps, PlayStats } from "@/components/game-contract";
+
+export type GameEntry = {
+  component: ComponentType<GameProps>;
+  /** HUD figures before the first game; they also decide which ones show */
+  initialStats: PlayStats;
+};
+
+export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
+  asteroides: {
+    component: AsteroidsGame,
+    initialStats: { score: 0, lives: 3, level: 1 },
+  },
+};

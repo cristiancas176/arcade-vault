@@ -6,9 +6,11 @@ import { useEffect, useRef, useState } from "react";
 /** Closes only with its own buttons. Saving is a visual confirmation: nothing is stored. */
 export function GameOverModal({
   defaultName,
+  score,
   onRestart,
 }: {
   defaultName: string;
+  score: number;
   onRestart: () => void;
 }) {
   const [name, setName] = useState(defaultName);
@@ -31,7 +33,7 @@ export function GameOverModal({
       >
         <h2 id="game-over-title">FIN DEL JUEGO</h2>
         <div className="final-label">PUNTUACIÓN FINAL</div>
-        <div className="final">0</div>
+        <div className="final">{score}</div>
         {saved ? (
           <div className="toast-saved" role="status">
             ▸ PUNTUACIÓN GUARDADA_

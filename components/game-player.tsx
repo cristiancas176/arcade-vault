@@ -1,29 +1,88 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  AsteroidsGame,
+  type AsteroidsControls,
+  type AsteroidsPhase,
+  type AsteroidsStats,
+} from "@/components/asteroids-game";
 import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
-/** Visual only: there is no game running, so the HUD values never change. */
+const INITIAL_STATS: AsteroidsStats = { score: 0, lives: 3, level: 1 };
+
+/** Games with `playable` run for real on a canvas; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
+  const [stats, setStats] = useState(INITIAL_STATS);
+  const [phase, setPhase] = useState<AsteroidsPhase>("idle");
+  const [finalScore, setFinalScore] = useState(0);
+  const controlsRef = useRef<AsteroidsControls>(null);
   const playerName = user?.name ?? "INVITADO";
+  const playable = game.playable === true;
+  // The mock-ups have no phases: their buttons are always active
+  const canAct = !playable || phase === "playing";
 
   // Routes are hidden instead of unmounted, so the state is reset on the way out
   useLayoutEffect(() => {
     return () => {
       setPaused(false);
       setOver(false);
+      setStats(INITIAL_STATS);
+      setPhase("idle");
+      setFinalScore(0);
     };
   }, []);
+
+  // Pause shortcuts. Effects are cleaned up when the route is hidden, so they
+  // only listen while the player is visible.
+  useEffect(() => {
+    if (!playable || phase !== "playing") return;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== "KeyP" || event.repeat) return;
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.matches("input, textarea, select")
+      )
+        return;
+      setPaused((value) => !value);
+    };
+    // Switching tabs pauses the game: it is still paused when the user returns
+    const onVisibilityChange = () => {
+      if (document.hidden) setPaused(true);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [playable, phase]);
 
   const restart = () => {
     setPaused(false);
     setOver(false);
+    controlsRef.current?.restart();
+  };
+
+  const finish = () => {
+    if (playable) controlsRef.current?.end();
+    else setOver(true);
+  };
+
+  const handleGameOver = (score: number) => {
+    setFinalScore(score);
+    setPaused(false);
+    setOver(true);
   };
 
   return (
@@ -36,29 +95,39 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat">
             <div className="l">Puntuación</div>
-            <div className="v">0</div>
+            <div className="v">{stats.score}</div>
           </div>
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
-            <div className="v">♥ ♥ ♥</div>
+            <div className="v">
+              {stats.lives > 0
+                ? Array.from({ length: stats.lives }, () => "♥").join(" ")
+                : "\u00a0"}
+            </div>
           </div>
           <div className="hud-stat level">
             <div className="l">Nivel</div>
-            <div className="v">01</div>
+            <div className="v">{String(stats.level).padStart(2, "0")}</div>
           </div>
         </div>
         <div className="hud-actions">
           <button
             type="button"
             className="btn yellow"
-            onClick={() => setPaused((value) => !value)}
+            disabled={!canAct}
+            onClick={(event) => {
+              // Otherwise the button keeps the focus and Space would toggle it again
+              event.currentTarget.blur();
+              setPaused((value) => !value);
+            }}
           >
             {paused ? "REANUDAR" : "PAUSA"}
           </button>
           <button
             type="button"
             className="btn magenta"
-            onClick={() => setOver(true)}
+            disabled={!canAct}
+            onClick={finish}
           >
             FIN
           </button>
@@ -70,13 +139,23 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          <div className="game-arena">
-            <div className="grid-floor" />
-            <div className="enemy e1" />
-            <div className="enemy e2" />
-            <div className="enemy e3" />
-            <div className="player-ship" />
-          </div>
+          {playable ? (
+            <AsteroidsGame
+              ref={controlsRef}
+              paused={paused}
+              onStats={setStats}
+              onPhase={setPhase}
+              onGameOver={handleGameOver}
+            />
+          ) : (
+            <div className="game-arena">
+              <div className="grid-floor" />
+              <div className="enemy e1" />
+              <div className="enemy e2" />
+              <div className="enemy e3" />
+              <div className="player-ship" />
+            </div>
+          )}
           {paused && (
             <div className="crt-content z-5 bg-black/60">
               <div>
@@ -95,7 +174,13 @@ export function GamePlayer({ game }: { game: Game }) {
         </div>
       </div>
 
-      {over && <GameOverModal defaultName={playerName} onRestart={restart} />}
+      {over && (
+        <GameOverModal
+          defaultName={playerName}
+          score={playable ? finalScore : 0}
+          onRestart={restart}
+        />
+      )}
     </div>
   );
 }

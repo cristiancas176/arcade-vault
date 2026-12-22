@@ -14,9 +14,23 @@ export type Game = {
   best: number;
   /** Already formatted for display */
   plays: string;
+  /** true = tiene juego real en el reproductor; si no, se muestra la maqueta */
+  playable?: boolean;
 };
 
 export const GAMES: Game[] = [
+  {
+    id: "asteroides",
+    title: "ASTEROIDES",
+    short: "Parte asteroides y sobrevive a cada oleada.",
+    long: "Tu nave triangular flota en un espacio sin bordes. Gira, propulsa y dispara para partir rocas gigantes en fragmentos cada vez más pequeños. Recoge el power-up de disparo triple y aguanta nivel tras nivel.",
+    cat: "SHOOTER",
+    cover: "cover-rocas", // la misma portada que ROCAS
+    color: "cyan",
+    best: 12850, // dato de ejemplo
+    plays: "8.7K", // dato de ejemplo
+    playable: true,
+  },
   {
     id: "bloque-buster",
     title: "BLOQUE BUSTER",

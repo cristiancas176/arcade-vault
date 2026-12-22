@@ -9,6 +9,11 @@ Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`,
 ### Resend
 
 El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
+Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`, nunca lo subas al repositorio).
+
+### Resend
+
+El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
 
 ```bash
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxx      # clave de la API de Resend (API Keys → Create API Key)
@@ -29,6 +34,29 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxxxxxxxxxxx  # clave public
 ```
 
 Los dos valores están en el panel de Supabase, en Project Settings → API Keys. Llegan al navegador y son públicos por diseño; no pongas ahí la clave secreta ni la `service_role`. Se fijan al compilar, así que después de cambiarlos reinicia `next dev` o vuelve a ejecutar `npm run build`.
+
+## Juegos
+
+### ASTEROIDES
+
+Es el primer juego jugable (`/games/asteroides/play`). Es un port a TypeScript del clon de Asteroids de [Klerith/claude-asteroids](https://klerith.github.io/claude-asteroids/), cuya copia de partida está en `references/started-games/02-asteroids/`. Todo el juego está en `components/asteroids-game.tsx`.
+
+Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
+
+| Tecla     | Acción            |
+| --------- | ----------------- |
+| `←` `→`   | Rotar nave        |
+| `↑`       | Propulsar         |
+| `Espacio` | Disparar          |
+| `P`       | Pausar y reanudar |
+
+| Asteroide | Puntos |
+| --------- | ------ |
+| Grande    | 20     |
+| Mediano   | 50     |
+| Pequeño   | 100    |
+
+Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. La puntuación solo se ve en pantalla: todavía no se guarda.
 
 ## Usa Spec Driven Design
 

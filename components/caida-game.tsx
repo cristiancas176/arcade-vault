@@ -1,9 +1,15 @@
 "use client";
 
+import { useEffect, useImperativeHandle, useRef } from "react";
 // Port of references/started-games/03-tetris/game.js. Nothing here is global
 // state: the helpers receive the board or piece they need and return new values.
 
-import type { GamePhase } from "@/components/game-contract";
+import type {
+  GameControls,
+  GamePhase,
+  GameProps,
+  PlayStats,
+} from "@/components/game-contract";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const W = 800;
@@ -50,6 +56,15 @@ const LINE_SCORES = [0, 100, 300, 500, 800];
 const KICKS = [0, -1, 1, -2, 2];
 const GHOST_ALPHA = 0.2;
 
+const GAME_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "KeyX",
+  "Space",
+]);
+
 type Shape = number[][];
 type Board = number[][];
 type Piece = { shape: Shape; x: number; y: number };
@@ -64,6 +79,12 @@ type Scene = {
   lines: number;
   level: number;
 };
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement && target.matches("input, textarea, select")
+  );
+}
 
 // ── Board and pieces ─────────────────────────────────────────────────────────
 const emptyRow = () => new Array<number>(COLS).fill(0);
@@ -266,4 +287,234 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
 
   if (phase === "idle") drawStartScreen(ctx);
   if (phase === "gameover") drawGameOver(ctx, score);
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+export function CaidaGame({
+  ref,
+  paused,
+  onStats,
+  onPhase,
+  onGameOver,
+}: GameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The effect below reads the props through refs, so the loop never restarts
+  const onStatsRef = useRef(onStats);
+  const onPhaseRef = useRef(onPhase);
+  const onGameOverRef = useRef(onGameOver);
+  const pausedRef = useRef(paused);
+  const controlsRef = useRef<GameControls | null>(null);
+
+  useEffect(() => {
+    onStatsRef.current = onStats;
+    onPhaseRef.current = onPhase;
+    onGameOverRef.current = onGameOver;
+    pausedRef.current = paused;
+  }, [onStats, onPhase, onGameOver, paused]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => controlsRef.current?.start(),
+      restart: () => controlsRef.current?.restart(),
+      end: () => controlsRef.current?.end(),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Internal resolution scaled by devicePixelRatio, drawing in 800×600
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // ── Game state (lives only inside this effect) ──
+    let phase: GamePhase = "idle";
+    let board = createBoard();
+    let piece: Piece | null = null;
+    let next: Piece | null = null;
+    let score = 0;
+    let lines = 0;
+    let level = 1;
+    let dropAccum = 0;
+    let lastStats: PlayStats | null = null;
+
+    const emitStats = () => {
+      if (
+        lastStats &&
+        lastStats.score === score &&
+        lastStats.lines === lines &&
+        lastStats.level === level
+      )
+        return;
+      lastStats = { score, lines, level };
+      onStatsRef.current(lastStats);
+    };
+
+    const setPhase = (value: GamePhase) => {
+      phase = value;
+      onPhaseRef.current(value);
+    };
+
+    const finishGame = () => {
+      setPhase("gameover");
+      emitStats();
+      onGameOverRef.current(score);
+    };
+
+    /** The next piece enters the board; the game ends if it does not fit */
+    const spawn = () => {
+      const entering = next ?? randomPiece();
+      next = randomPiece();
+      if (collides(board, entering.shape, entering.x, entering.y)) {
+        // Not drawn: the last scene is the board it did not fit in
+        piece = null;
+        finishGame();
+      } else {
+        piece = entering;
+      }
+    };
+
+    const startGame = () => {
+      board = createBoard();
+      next = null;
+      score = 0;
+      lines = 0;
+      level = 1;
+      dropAccum = 0;
+      setPhase("playing");
+      spawn();
+      emitStats();
+    };
+
+    const lockPiece = (locked: Piece) => {
+      const result = clearLines(mergePiece(board, locked));
+      board = result.board;
+      if (result.cleared) {
+        score += linePoints(result.cleared, level);
+        lines += result.cleared;
+        level = levelFor(lines);
+      }
+      spawn();
+    };
+
+    /** Moves the piece if it fits there */
+    const move = (current: Piece, dx: number, dy: number) => {
+      const x = current.x + dx;
+      const y = current.y + dy;
+      if (collides(board, current.shape, x, y)) return false;
+      piece = { ...current, x, y };
+      return true;
+    };
+
+    const softDrop = (current: Piece) => {
+      if (move(current, 0, 1)) score += 1;
+      else lockPiece(current);
+    };
+
+    const hardDrop = (current: Piece) => {
+      const y = ghostRow(board, current);
+      score += (y - current.y) * 2;
+      lockPiece({ ...current, y });
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+    };
+
+    // ── Input ──
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      if (pausedRef.current) return;
+      // Holding Space must not drop one piece after another
+      if (e.code === "Space" && e.repeat) return;
+
+      if (phase === "idle") {
+        if (e.code === "Space") startGame();
+        return;
+      }
+      if (!piece) return;
+
+      switch (e.code) {
+        case "ArrowLeft":
+          move(piece, -1, 0);
+          break;
+        case "ArrowRight":
+          move(piece, 1, 0);
+          break;
+        case "ArrowUp":
+        case "KeyX":
+          piece = rotatePiece(board, piece);
+          break;
+        case "ArrowDown":
+          softDrop(piece);
+          break;
+        case "Space":
+          hardDrop(piece);
+          break;
+      }
+      emitStats();
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    // ── Loop ──
+    onPhaseRef.current("idle");
+    emitStats();
+
+    let lastTime: number | null = null;
+    let rafId = 0;
+    const loop = (ts: number) => {
+      if (pausedRef.current) {
+        // Keep the last frame on screen. Without a previous timestamp the first
+        // dt after resuming is 0, so the piece does not jump.
+        lastTime = null;
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      const dt = lastTime === null ? 0 : Math.min(ts - lastTime, 50);
+      lastTime = ts;
+
+      if (phase === "playing" && piece) {
+        dropAccum += dt;
+        if (dropAccum >= dropInterval(level)) {
+          dropAccum = 0;
+          if (!move(piece, 0, 1)) lockPiece(piece);
+          emitStats();
+        }
+      }
+      drawScene(ctx, { phase, board, piece, next, score, lines, level });
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      controlsRef.current = null;
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 h-full w-full bg-black"
+      aria-label="CAÍDA"
+    />
+  );
 }

@@ -2,8 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Leaderboard } from "@/components/leaderboard";
 import { getGame, getGames } from "@/lib/catalog";
-import { getGameStats } from "@/lib/score-queries";
-import { seededScores } from "@/lib/scores";
+import { getGameStats, getLeaderboard } from "@/lib/score-queries";
 
 // The whole page depends on the id, so there is no shared shell to show first.
 export const instant = false;
@@ -18,7 +17,11 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
   const game = await getGame(id);
   if (!game) notFound();
 
-  const stats = (await getGameStats())[game.id];
+  const [allStats, rows] = await Promise.all([
+    getGameStats(),
+    getLeaderboard(game.id, 10),
+  ]);
+  const stats = allStats[game.id];
 
   return (
     <div className="av-detail fade-in">
@@ -70,7 +73,7 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
       </div>
 
       <aside>
-        <Leaderboard rows={seededScores(game.id.length * 17 + 3, 10)} />
+        <Leaderboard rows={rows} />
       </aside>
     </div>
   );

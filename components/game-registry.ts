@@ -3,6 +3,7 @@
 
 import type { ComponentType } from "react";
 import { AsteroidsGame } from "@/components/asteroids-game";
+import { CaidaGame } from "@/components/caida-game";
 import type { GameProps, PlayStats } from "@/components/game-contract";
 
 export type GameEntry = {
@@ -15,5 +16,9 @@ export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
   asteroides: {
     component: AsteroidsGame,
     initialStats: { score: 0, lives: 3, level: 1 },
+  },
+  caida: {
+    component: CaidaGame,
+    initialStats: { score: 0, lines: 0, level: 1 },
   },
 };

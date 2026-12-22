@@ -10,7 +10,8 @@ export function Library({
   stats,
 }: {
   games: Game[];
-  stats: Record<string, GameStats>;
+  /** null = the scores could not be loaded */
+  stats: Record<string, GameStats> | null;
 }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
@@ -59,7 +60,7 @@ export function Library({
 
       <div className="av-grid">
         {results.map((game) => (
-          <GameCard key={game.id} game={game} best={stats[game.id]?.best} />
+          <GameCard key={game.id} game={game} best={stats?.[game.id]?.best} />
         ))}
         {results.length === 0 && (
           <div className="col-span-full p-20 text-center text-ink-faint">

@@ -11,19 +11,23 @@ import { createClient } from "@/lib/supabase/client";
 /** The signed-in player's mark, with the key of the game and name it belongs to. */
 type BestMark = { key: string; rank: number; score: number; date: string };
 
+// Stable reference: rows is a dependency of an effect
+const NO_ROWS: ScoreRow[] = [];
+
 export function HallOfFame({
   games,
   boards,
 }: {
   games: Game[];
-  /** Top rows by game id */
-  boards: Record<string, ScoreRow[]>;
+  /** Top rows by game id; null = they could not be loaded */
+  boards: Record<string, ScoreRow[] | null>;
 }) {
   const { user } = useSession();
   const [gameId, setGameId] = useState(games[0].id);
   const game = games.find((option) => option.id === gameId) ?? games[0];
 
-  const rows = boards[game.id];
+  const board = boards[game.id];
+  const rows = board ?? NO_ROWS;
   const [first, second, third] = rows;
 
   const name = user?.name;
@@ -125,7 +129,15 @@ export function HallOfFame({
           <div>PUNTUACIÓN</div>
           <div>FECHA</div>
         </div>
-        {rows.length === 0 && (
+        {board === null && (
+          <p
+            className="m-0 px-4 py-8 text-center text-[13px] text-magenta"
+            role="alert"
+          >
+            No se pudieron cargar las puntuaciones
+          </p>
+        )}
+        {board?.length === 0 && (
           <p className="m-0 px-4 py-8 text-center text-[13px] text-ink-faint">
             Sé el primero en entrar al salón de la fama
           </p>

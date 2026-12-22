@@ -1,13 +1,12 @@
 import { notFound } from "next/navigation";
 import { GamePlayer } from "@/components/game-player";
-import { getGame, getGames } from "@/lib/catalog";
+import { getGame, getGameParams } from "@/lib/catalog";
 
 // The whole page depends on the id, so there is no shared shell to show first.
 export const instant = false;
 
-export async function generateStaticParams() {
-  const games = await getGames();
-  return games.map(({ id }) => ({ id }));
+export function generateStaticParams() {
+  return getGameParams();
 }
 
 export default async function PlayPage({

@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSession } from "@/components/session-provider";
-import { GAMES } from "@/lib/games";
+import type { Game } from "@/lib/games";
 import { seededScores } from "@/lib/scores";
 
-export function HallOfFame() {
+export function HallOfFame({ games }: { games: Game[] }) {
   const { user } = useSession();
-  const [game, setGame] = useState(GAMES[0]);
+  const [gameId, setGameId] = useState(games[0].id);
+  const game = games.find((option) => option.id === gameId) ?? games[0];
 
   const rows = seededScores(game.id.length * 23 + 7, 12);
   const [first, second, third] = rows;
@@ -23,13 +24,13 @@ export function HallOfFame() {
       </div>
 
       <div className="hall-tabs">
-        {GAMES.map((option) => (
+        {games.map((option) => (
           <button
             key={option.id}
             type="button"
             className={`chip${option.id === game.id ? " active" : ""}`}
             aria-pressed={option.id === game.id}
-            onClick={() => setGame(option)}
+            onClick={() => setGameId(option.id)}
           >
             {option.title}
           </button>
@@ -85,9 +86,7 @@ export function HallOfFame() {
         {user && (
           <>
             {/* Sample values from the template: they do not have to fit the table */}
-            <div className="tr you-label">
-              ▸ TU MEJOR MARCA EN {game.title}
-            </div>
+            <div className="tr you-label">▸ TU MEJOR MARCA EN {game.title}</div>
             <div
               className="tr you"
               style={{ animationDelay: `${rows.length * 50 + 50}ms` }}

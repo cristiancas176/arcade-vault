@@ -2,14 +2,16 @@ import Link from "next/link";
 import { MiniGameCard } from "@/components/mini-game-card";
 import { Reveal } from "@/components/reveal";
 import { SectionHead } from "@/components/section-head";
-import { GAMES } from "@/lib/games";
+import { getGames } from "@/lib/catalog";
 
-export function HomeGames() {
+export async function HomeGames() {
+  const games = await getGames();
+
   return (
     <Reveal className="home-section">
       <SectionHead number="02" title="JUEGOS DISPONIBLES AHORA" color="cyan" />
       <div className="mini-rail">
-        {GAMES.slice(0, 6).map((game) => (
+        {games.slice(0, 6).map((game) => (
           <MiniGameCard key={game.id} game={game} />
         ))}
       </div>

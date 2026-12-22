@@ -40,6 +40,7 @@ Los cambios de la base están en `supabase/migrations/` y se aplican en orden, p
 | -------------------------------------- | ------------------------------------------------------- |
 | `20261222031518_games_and_scores.sql`  | Tablas `games` y `scores`, permisos, RLS y los 9 juegos |
 | `20261222031915_leaderboard_views.sql` | Vistas `leaderboard` y `game_stats`                     |
+| `20261222235317_caida_playable.sql`    | Activa CAÍDA como juego jugable                         |
 
 Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
 
@@ -82,6 +83,31 @@ Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado d
 | Pequeño   | 100    |
 
 Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. Al terminar, quien haya iniciado sesión puede guardar su puntuación. Las clasificaciones del detalle del juego y del Salón de la Fama muestran la mejor marca de cada nombre.
+
+### CAÍDA
+
+Es el segundo juego jugable (`/games/caida/play`). Es un port a TypeScript del Tetris en JavaScript de `references/started-games/03-tetris/`. Todo el juego está en `components/caida-game.tsx`.
+
+Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
+
+| Tecla     | Acción            |
+| --------- | ----------------- |
+| `←` `→`   | Mover la pieza    |
+| `↑` `X`   | Girar             |
+| `↓`       | Bajada suave      |
+| `Espacio` | Caída instantánea |
+| `P`       | Pausar y reanudar |
+
+| Jugada            | Puntos                    |
+| ----------------- | ------------------------- |
+| 1 línea           | 100 × nivel               |
+| 2 líneas          | 300 × nivel               |
+| 3 líneas          | 500 × nivel               |
+| 4 líneas          | 800 × nivel               |
+| Bajada suave      | 1 por fila                |
+| Caída instantánea | 2 por cada fila recorrida |
+
+Además de las 7 piezas clásicas sale la «tuerca», un anillo de 3×3. El nivel sube cada 10 líneas y las piezas caen más rápido. La partida termina cuando una pieza nueva no cabe. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
 
 La sesión todavía es simulada: se pierde al recargar y la base no la comprueba, así que cualquiera con la clave publicable puede insertar puntuaciones.
 

@@ -2,17 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  AsteroidsGame,
-  type AsteroidsControls,
-  type AsteroidsPhase,
-  type AsteroidsStats,
-} from "@/components/asteroids-game";
+import { AsteroidsGame } from "@/components/asteroids-game";
+import type {
+  GameControls,
+  GamePhase,
+  PlayStats,
+} from "@/components/game-contract";
 import { GameOverModal } from "@/components/game-over-modal";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
-const INITIAL_STATS: AsteroidsStats = { score: 0, lives: 3, level: 1 };
+const INITIAL_STATS: PlayStats = { score: 0, lives: 3, level: 1 };
 
 /** Games with `playable` run for real on a canvas; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
@@ -20,9 +20,9 @@ export function GamePlayer({ game }: { game: Game }) {
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
   const [stats, setStats] = useState(INITIAL_STATS);
-  const [phase, setPhase] = useState<AsteroidsPhase>("idle");
+  const [phase, setPhase] = useState<GamePhase>("idle");
   const [finalScore, setFinalScore] = useState(0);
-  const controlsRef = useRef<AsteroidsControls>(null);
+  const controlsRef = useRef<GameControls>(null);
   const playerName = user?.name ?? "INVITADO";
   const playable = game.playable === true;
   // The mock-ups have no phases: their buttons are always active
@@ -100,7 +100,7 @@ export function GamePlayer({ game }: { game: Game }) {
           <div className="hud-stat lives">
             <div className="l">Vidas</div>
             <div className="v">
-              {stats.lives > 0
+              {stats.lives
                 ? Array.from({ length: stats.lives }, () => "♥").join(" ")
                 : "\u00a0"}
             </div>

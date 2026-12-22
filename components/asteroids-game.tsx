@@ -1,6 +1,12 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useRef } from "react";
+import type {
+  GameControls,
+  GamePhase,
+  GameProps,
+  PlayStats,
+} from "@/components/game-contract";
 
 // Port of references/started-games/02-asteroids/game.js. The classes hold no
 // global state: they receive the context or the pressed keys they need.
@@ -315,32 +321,6 @@ class Particle {
   }
 }
 
-// ── Public types ─────────────────────────────────────────────────────────────
-export type AsteroidsPhase = "idle" | "playing" | "gameover";
-
-export type AsteroidsStats = { score: number; lives: number; level: number };
-
-/** Imperative control, exposed through the `ref` prop */
-export type AsteroidsControls = {
-  /** idle → playing */
-  start(): void;
-  /** New game, straight to playing */
-  restart(): void;
-  /** playing → gameover (FIN button) */
-  end(): void;
-};
-
-export type AsteroidsGameProps = {
-  ref: React.Ref<AsteroidsControls>;
-  paused: boolean;
-  /** Called when any value changes */
-  onStats: (stats: AsteroidsStats) => void;
-  /** Called when the phase changes */
-  onPhase: (phase: AsteroidsPhase) => void;
-  /** Called once per game */
-  onGameOver: (finalScore: number) => void;
-};
-
 const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "Space"]);
 
 function isTextField(target: EventTarget | null) {
@@ -369,7 +349,7 @@ function drawLifeIcon(ctx: CanvasRenderingContext2D, x: number, y: number) {
 
 function drawHUD(
   ctx: CanvasRenderingContext2D,
-  stats: AsteroidsStats,
+  stats: PlayStats & { lives: number },
   tripleShot: number,
 ) {
   ctx.fillStyle = "#fff";
@@ -411,14 +391,14 @@ export function AsteroidsGame({
   onStats,
   onPhase,
   onGameOver,
-}: AsteroidsGameProps) {
+}: GameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // The effect below reads the props through refs, so the loop never restarts
   const onStatsRef = useRef(onStats);
   const onPhaseRef = useRef(onPhase);
   const onGameOverRef = useRef(onGameOver);
   const pausedRef = useRef(paused);
-  const controlsRef = useRef<AsteroidsControls | null>(null);
+  const controlsRef = useRef<GameControls | null>(null);
 
   useEffect(() => {
     onStatsRef.current = onStats;
@@ -452,7 +432,7 @@ export function AsteroidsGame({
     // ── Game state (lives only inside this effect) ──
     let keys: Keys = {};
     let justPressed: Keys = {};
-    let phase: AsteroidsPhase = "idle";
+    let phase: GamePhase = "idle";
     let ship: Ship | null = null;
     let bullets: Bullet[] = [];
     let asteroids: Asteroid[] = [];
@@ -465,7 +445,7 @@ export function AsteroidsGame({
     let deadTimer = 0;
     let powerUpSpawned = false;
     let killsSinceSpawn = 0;
-    let lastStats: AsteroidsStats | null = null;
+    let lastStats: PlayStats | null = null;
 
     const pressed = (code: string) => {
       const val = justPressed[code];
@@ -485,7 +465,7 @@ export function AsteroidsGame({
       onStatsRef.current(lastStats);
     };
 
-    const setPhase = (next: AsteroidsPhase) => {
+    const setPhase = (next: GamePhase) => {
       phase = next;
       onPhaseRef.current(next);
     };

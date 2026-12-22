@@ -1,6 +1,6 @@
 # SPEC 05 — Primer juego jugable: ASTEROIDES
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02
 > **Fecha:** 2026-12-21
 > **Objetivo:** Añadir al catálogo el juego ASTEROIDES (`/games/asteroides`) y hacerlo jugable en el reproductor, portando a TypeScript el juego de `references/started-games/02-asteroids/`.

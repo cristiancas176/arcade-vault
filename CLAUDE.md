@@ -9,6 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 Arcade Vault is a platform for playing games online and competing for the highest score. The project's README is in Spanish.
 
 The app is a visual MVP of the screens prototyped in `references/templates/` (specs: `specs/01-mvp-pantallas.md`, `specs/02-portada-y-galeria.md` and `specs/03-acerca-de-y-contacto.md`; `specs/04-conexion-supabase.md` adds the Supabase connection, with no screen):
+The app is a visual MVP of the screens prototyped in `references/templates/` (specs: `specs/01-mvp-pantallas.md`, `specs/02-portada-y-galeria.md` and `specs/03-acerca-de-y-contacto.md`; `specs/04-conexion-supabase.md` adds the Supabase connection, with no screen):
 
 | Route              | Screen                                                                                                                                  |
 | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
@@ -23,6 +24,8 @@ The app is a visual MVP of the screens prototyped in `references/templates/` (sp
 Only one game is playable: `asteroides` (`specs/05-juego-asteroides.md`), a TypeScript port of `references/started-games/02-asteroids/`. The other 8 games, including `rocas`, still show the static mock-up, whose HUD never changes. There are no real scores, persistence or real auth yet: the score of `asteroides` is shown in the HUD and the game over modal, but saving it only shows a confirmation, leaderboards are sample data, and the session is simulated in memory and lost on reload.
 
 The one real side effect is the contact form on `/about`: it sends an email through Resend. It needs `RESEND_API_KEY` and `CONTACT_TO_EMAIL` in `.env.local` (git-ignored, never commit them); without them the form shows a generic error and the server logs which variable is missing. The sender is `onboarding@resend.dev`, which only delivers to the email of the Resend account, so `CONTACT_TO_EMAIL` must be that address.
+
+The app is connected to a remote Supabase project, but no screen uses it yet: there are no tables, no migrations and no `proxy.ts` to refresh sessions. It needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. When tables arrive, keep every SQL change in `supabase/migrations/` and protect each table with RLS. Never use the secret or `service_role` key in a `NEXT_PUBLIC_` variable.
 
 The app is connected to a remote Supabase project, but no screen uses it yet: there are no tables, no migrations and no `proxy.ts` to refresh sessions. It needs `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` in `.env.local`. When tables arrive, keep every SQL change in `supabase/migrations/` and protect each table with RLS. Never use the secret or `service_role` key in a `NEXT_PUBLIC_` variable.
 

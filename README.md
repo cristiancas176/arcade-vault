@@ -9,6 +9,11 @@ Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`,
 ### Resend
 
 El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
+Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`, nunca lo subas al repositorio).
+
+### Resend
+
+El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
 
 ```bash
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxx      # clave de la API de Resend (API Keys → Create API Key)

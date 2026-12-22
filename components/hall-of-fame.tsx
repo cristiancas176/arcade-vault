@@ -1,18 +1,68 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
-import { seededScores } from "@/lib/scores";
+import { formatDate } from "@/lib/format-date";
+import type { ScoreRow } from "@/lib/scores";
+import { createClient } from "@/lib/supabase/client";
 
-export function HallOfFame({ games }: { games: Game[] }) {
+/** The signed-in player's mark, with the key of the game and name it belongs to. */
+type BestMark = { key: string; rank: number; score: number; date: string };
+
+export function HallOfFame({
+  games,
+  boards,
+}: {
+  games: Game[];
+  /** Top rows by game id */
+  boards: Record<string, ScoreRow[]>;
+}) {
   const { user } = useSession();
   const [gameId, setGameId] = useState(games[0].id);
   const game = games.find((option) => option.id === gameId) ?? games[0];
 
-  const rows = seededScores(game.id.length * 23 + 7, 12);
+  const rows = boards[game.id];
   const [first, second, third] = rows;
+
+  const name = user?.name;
+  const markKey = `${game.id}/${name}`;
+  const [mark, setMark] = useState<BestMark | null>(null);
+  // Ignores the mark of the previous tab or player while the new one loads
+  const bestMark = mark?.key === markKey ? mark : null;
+
+  // Asked from the browser because the session only exists here. It runs again
+  // when the rows change and when the route is shown again.
+  useEffect(() => {
+    if (!name) return;
+    let ignore = false;
+
+    const load = async () => {
+      const { data, error } = await createClient()
+        .from("leaderboard")
+        .select("rank, score, created_at")
+        .eq("game_id", game.id)
+        .eq("player_name", name)
+        .maybeSingle();
+      if (ignore) return;
+      if (error) console.warn("Could not load the best mark", error);
+      // the columns of a view are typed as nullable, but these never are
+      setMark(
+        data && {
+          key: markKey,
+          rank: data.rank!,
+          score: data.score!,
+          date: formatDate(data.created_at!),
+        },
+      );
+    };
+    load();
+
+    return () => {
+      ignore = true;
+    };
+  }, [name, game.id, markKey, rows]);
 
   return (
     <div className="av-hall fade-in">
@@ -40,26 +90,30 @@ export function HallOfFame({ games }: { games: Game[] }) {
       <div className="podium">
         <div className="podium-slot silver">
           <div className="rank-num">02</div>
-          <div className="name">{second.name}</div>
-          <div className="score">{second.score.toLocaleString("es-ES")}</div>
-          <div className="date">{second.date}</div>
+          <div className="name">{second?.name ?? "---"}</div>
+          <div className="score">
+            {second?.score.toLocaleString("es-ES") ?? "---"}
+          </div>
+          <div className="date">{second?.date ?? "---"}</div>
         </div>
         <div className="podium-slot gold">
           <div className="pixel text-[9px] tracking-[0.18em] text-gold">
             CAMPEÓN
           </div>
           <div className="rank-num mt-1 text-[36px]">01</div>
-          <div className="name">{first.name}</div>
+          <div className="name">{first?.name ?? "---"}</div>
           <div className="score text-[20px]">
-            {first.score.toLocaleString("es-ES")}
+            {first?.score.toLocaleString("es-ES") ?? "---"}
           </div>
-          <div className="date">{first.date}</div>
+          <div className="date">{first?.date ?? "---"}</div>
         </div>
         <div className="podium-slot bronze">
           <div className="rank-num">03</div>
-          <div className="name">{third.name}</div>
-          <div className="score">{third.score.toLocaleString("es-ES")}</div>
-          <div className="date">{third.date}</div>
+          <div className="name">{third?.name ?? "---"}</div>
+          <div className="score">
+            {third?.score.toLocaleString("es-ES") ?? "---"}
+          </div>
+          <div className="date">{third?.date ?? "---"}</div>
         </div>
       </div>
 
@@ -71,6 +125,11 @@ export function HallOfFame({ games }: { games: Game[] }) {
           <div>PUNTUACIÓN</div>
           <div>FECHA</div>
         </div>
+        {rows.length === 0 && (
+          <p className="m-0 px-4 py-8 text-center text-[13px] text-ink-faint">
+            Sé el primero en entrar al salón de la fama
+          </p>
+        )}
         {rows.map(({ rank, name, score, date }, i) => (
           <div
             key={`${name}-${rank}`}
@@ -83,22 +142,21 @@ export function HallOfFame({ games }: { games: Game[] }) {
             <div className="dt">{date}</div>
           </div>
         ))}
-        {user && (
+        {bestMark && (
           <>
-            {/* Sample values from the template: they do not have to fit the table */}
             <div className="tr you-label">▸ TU MEJOR MARCA EN {game.title}</div>
             <div
               className="tr you"
               style={{ animationDelay: `${rows.length * 50 + 50}ms` }}
             >
               <div className="rk text-yellow">
-                #{String(8 + (game.id.length % 4)).padStart(2, "0")}
+                #{String(bestMark.rank).padStart(2, "0")}
               </div>
-              <div className="pl text-yellow">{user.name}</div>
+              <div className="pl text-yellow">{name}</div>
               <div className="sc text-yellow text-shadow-[0_0_6px_rgba(245,255,0,0.5)]">
-                {(rows[5].score - 2400).toLocaleString("es-ES")}
+                {bestMark.score.toLocaleString("es-ES")}
               </div>
-              <div className="dt">11/05/2026</div>
+              <div className="dt">{bestMark.date}</div>
             </div>
           </>
         )}

@@ -1,18 +1,11 @@
 import { cacheLife, cacheTag } from "next/cache";
+import { formatDate } from "@/lib/format-date";
 import type { GameStats, ScoreRow } from "@/lib/scores";
 import { createClient } from "@/lib/supabase/public";
 
 // Server only. The errors are thrown so that a failure is never cached.
 // Postgres marks every column of a view as nullable, but these never are:
 // they come from not null columns, so the queries assert them with "!".
-
-/** DD/MM/AAAA in UTC, the same on the server and on the client. */
-function formatDate(timestamp: string): string {
-  const date = new Date(timestamp);
-  const day = String(date.getUTCDate()).padStart(2, "0");
-  const month = String(date.getUTCMonth() + 1).padStart(2, "0");
-  return `${day}/${month}/${date.getUTCFullYear()}`;
-}
 
 /** Best mark of each name in a game, from first place down. */
 export async function getLeaderboard(

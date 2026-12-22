@@ -20,8 +20,11 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   const session = useMemo<Session>(
     () => ({
       user,
-      signIn: (name) =>
-        setUser({ name: (name || "PLAYER1").toUpperCase().slice(0, 10) }),
+      signIn: (name) => {
+        // Trimmed again after the cut: the database rejects edge spaces
+        const clean = name.trim().toUpperCase().slice(0, 10).trim();
+        setUser({ name: clean || "PLAYER1" });
+      },
       signOut: () => setUser(null),
     }),
     [user],

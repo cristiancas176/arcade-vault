@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Leaderboard } from "@/components/leaderboard";
-import { GAMES, getGame } from "@/lib/games";
+import { getGame, getGames } from "@/lib/catalog";
 import { getGameStats } from "@/lib/score-queries";
 import { seededScores } from "@/lib/scores";
 
 // The whole page depends on the id, so there is no shared shell to show first.
 export const instant = false;
 
-export function generateStaticParams() {
-  return GAMES.map(({ id }) => ({ id }));
+export async function generateStaticParams() {
+  const games = await getGames();
+  return games.map(({ id }) => ({ id }));
 }
 
 export default async function GamePage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
 
   const stats = (await getGameStats())[game.id];

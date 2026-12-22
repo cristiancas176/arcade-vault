@@ -2,20 +2,39 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { saveScore } from "@/lib/save-score";
 
-/** Closes only with its own buttons. Saving is a visual confirmation: nothing is stored. */
+type SaveStatus = "idle" | "saving" | "saved" | "error";
+
+/** Closes only with its own buttons. */
 export function GameOverModal({
-  defaultName,
+  gameId,
+  canSave,
+  userName,
   score,
   onRestart,
 }: {
-  defaultName: string;
+  gameId: string;
+  /** false for the mock-ups and for a score of 0: there is nothing to save */
+  canSave: boolean;
+  /** undefined = guest */
+  userName: string | undefined;
   score: number;
   onRestart: () => void;
 }) {
-  const [name, setName] = useState(defaultName);
-  const [saved, setSaved] = useState(false);
+  const [status, setStatus] = useState<SaveStatus>("idle");
   const dialogRef = useRef<HTMLDivElement>(null);
+
+  const save = async (name: string) => {
+    setStatus("saving");
+    try {
+      const { ok } = await saveScore({ gameId, name, score });
+      setStatus(ok ? "saved" : "error");
+    } catch {
+      // The request never reached the server, for example without connection
+      setStatus("error");
+    }
+  };
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -34,33 +53,46 @@ export function GameOverModal({
         <h2 id="game-over-title">FIN DEL JUEGO</h2>
         <div className="final-label">PUNTUACIÓN FINAL</div>
         <div className="final">{score}</div>
-        {saved ? (
-          <div className="toast-saved" role="status">
-            ▸ PUNTUACIÓN GUARDADA_
-          </div>
-        ) : (
-          // Unlike the template, it wraps on mobile: otherwise the save button is cut off
-          <form
-            className="input-row max-[500px]:flex-wrap"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setSaved(true);
-            }}
-          >
-            <input
-              value={name}
-              onChange={(event) =>
-                setName(event.target.value.toUpperCase().slice(0, 10))
-              }
-              placeholder="TUS INICIALES"
-              aria-label="Tus iniciales"
-              autoComplete="off"
-            />
-            <button type="submit" className="btn yellow max-[500px]:grow">
-              GUARDAR PUNTUACIÓN
-            </button>
-          </form>
-        )}
+        {canSave &&
+          (userName === undefined ? (
+            <div className="mt-5.5 mb-3">
+              <Link href="/auth" className="btn yellow inline-block">
+                INICIA SESIÓN PARA GUARDAR
+              </Link>
+            </div>
+          ) : status === "saved" ? (
+            <div className="toast-saved" role="status">
+              ▸ PUNTUACIÓN GUARDADA_
+            </div>
+          ) : (
+            <>
+              {status === "error" && (
+                <div
+                  className="pixel mt-4 text-[11px] text-magenta"
+                  role="alert"
+                >
+                  NO SE PUDO GUARDAR
+                </div>
+              )}
+              {/* Unlike the template, it wraps on mobile: otherwise the save button is cut off */}
+              <form
+                className="input-row max-[500px]:flex-wrap"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save(userName);
+                }}
+              >
+                <input value={userName} readOnly aria-label="Tu nombre" />
+                <button
+                  type="submit"
+                  className="btn yellow max-[500px]:grow"
+                  disabled={status === "saving"}
+                >
+                  GUARDAR PUNTUACIÓN
+                </button>
+              </form>
+            </>
+          ))}
         <div className="actions">
           <button type="button" className="btn" onClick={onRestart}>
             JUGAR DE NUEVO

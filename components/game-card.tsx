@@ -23,7 +23,7 @@ function resetTilt(event: MouseEvent<HTMLAnchorElement>) {
   event.currentTarget.style.transform = "";
 }
 
-export function GameCard({ game }: { game: Game }) {
+export function GameCard({ game, best }: { game: Game; best?: number }) {
   return (
     <Link
       href={`/games/${game.id}`}
@@ -44,7 +44,7 @@ export function GameCard({ game }: { game: Game }) {
         <div className="row">
           <div className="score-badge">
             <span>MEJOR PUNTUACIÓN</span>
-            <b>{game.best.toLocaleString("es-ES")}</b>
+            <b>{best?.toLocaleString("es-ES") ?? "—"}</b>
           </div>
           <span className={`btn${BUTTON_COLOR[game.color]}`}>JUGAR</span>
         </div>

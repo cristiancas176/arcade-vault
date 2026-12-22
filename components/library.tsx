@@ -2,13 +2,21 @@
 
 import { useState } from "react";
 import { GameCard } from "@/components/game-card";
-import { CATEGORIES, GAMES } from "@/lib/games";
+import { CATEGORIES, type Game } from "@/lib/games";
+import type { GameStats } from "@/lib/scores";
 
-export function Library() {
+export function Library({
+  games,
+  stats,
+}: {
+  games: Game[];
+  /** null = the scores could not be loaded */
+  stats: Record<string, GameStats> | null;
+}) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
 
-  const games = GAMES.filter(
+  const results = games.filter(
     (game) =>
       (category === "TODOS" || game.cat === category) &&
       game.title.toLowerCase().includes(query.toLowerCase()),
@@ -51,10 +59,10 @@ export function Library() {
       </div>
 
       <div className="av-grid">
-        {games.map((game) => (
-          <GameCard key={game.id} game={game} />
+        {results.map((game) => (
+          <GameCard key={game.id} game={game} best={stats?.[game.id]?.best} />
         ))}
-        {games.length === 0 && (
+        {results.length === 0 && (
           <div className="col-span-full p-20 text-center text-ink-faint">
             <div className="pixel mb-3 text-[14px] text-magenta">
               NO HAY RESULTADOS

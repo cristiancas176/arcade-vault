@@ -1,20 +1,29 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Leaderboard } from "@/components/leaderboard";
-import { GAMES, getGame } from "@/lib/games";
-import { seededScores } from "@/lib/scores";
+import { getGame, getGameParams } from "@/lib/catalog";
+import { orNull } from "@/lib/or-null";
+import { getGameStats, getLeaderboard } from "@/lib/score-queries";
 
 // The whole page depends on the id, so there is no shared shell to show first.
 export const instant = false;
 
 export function generateStaticParams() {
-  return GAMES.map(({ id }) => ({ id }));
+  return getGameParams();
 }
 
 export default async function GamePage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
-  const game = getGame(id);
+  const game = await getGame(id);
   if (!game) notFound();
+
+  const [allStats, rows] = await Promise.all([
+    orNull(getGameStats()),
+    orNull(getLeaderboard(game.id, 10)),
+  ]);
+  const stats = allStats?.[game.id];
+  // no saved plays is 0; unknown, because the query failed, is a dash
+  const plays = allStats ? (stats?.plays ?? 0).toLocaleString("es-ES") : "—";
 
   return (
     <div className="av-detail fade-in">
@@ -34,12 +43,12 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
           <div className="stat-strip">
             <div>
               <div className="l">Partidas</div>
-              <div className="v">{game.plays}</div>
+              <div className="v">{plays}</div>
             </div>
             <div>
               <div className="l">Mejor global</div>
               <div className="v text-magenta text-shadow-[0_0_6px_rgba(255,0,110,0.5)]">
-                {game.best.toLocaleString("es-ES")}
+                {stats?.best.toLocaleString("es-ES") ?? "—"}
               </div>
             </div>
             <div>
@@ -50,7 +59,10 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
             </div>
           </div>
           <div className="detail-actions">
-            <Link href={`/games/${game.id}/play`} className="btn xl pulse text-center">
+            <Link
+              href={`/games/${game.id}/play`}
+              className="btn xl pulse text-center"
+            >
               ▶ JUGAR AHORA
             </Link>
             <Link href="/games" className="btn ghost lg text-center">
@@ -61,7 +73,7 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
       </div>
 
       <aside>
-        <Leaderboard rows={seededScores(game.id.length * 17 + 3, 10)} />
+        <Leaderboard rows={rows} />
       </aside>
     </div>
   );

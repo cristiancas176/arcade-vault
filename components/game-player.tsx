@@ -176,7 +176,9 @@ export function GamePlayer({ game }: { game: Game }) {
 
       {over && (
         <GameOverModal
-          defaultName={playerName}
+          gameId={game.id}
+          canSave={playable && finalScore > 0}
+          userName={user?.name}
           score={playable ? finalScore : 0}
           onRestart={restart}
         />

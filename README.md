@@ -9,11 +9,6 @@ Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`,
 ### Resend
 
 El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
-Crea un archivo `.env.local` en la raíz del proyecto (ya está en `.gitignore`, nunca lo subas al repositorio).
-
-### Resend
-
-El formulario de contacto de `/about` envía un correo con [Resend](https://resend.com):
 
 ```bash
 RESEND_API_KEY=re_xxxxxxxxxxxxxxxx      # clave de la API de Resend (API Keys → Create API Key)
@@ -26,7 +21,7 @@ Si falta alguna de las dos variables, el formulario muestra un error genérico y
 
 ### Supabase
 
-La aplicación está conectada a un proyecto de [Supabase](https://supabase.com), aunque ninguna pantalla lo usa todavía:
+El catálogo de juegos y las puntuaciones se guardan en un proyecto de [Supabase](https://supabase.com):
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co          # URL del proyecto
@@ -34,6 +29,36 @@ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_xxxxxxxxxxxx  # clave public
 ```
 
 Los dos valores están en el panel de Supabase, en Project Settings → API Keys. Llegan al navegador y son públicos por diseño; no pongas ahí la clave secreta ni la `service_role`. Se fijan al compilar, así que después de cambiarlos reinicia `next dev` o vuelve a ejecutar `npm run build`.
+
+El build también lee la base de datos: si falta una variable o el proyecto está pausado, `npm run build` falla.
+
+## Base de datos
+
+Los cambios de la base están en `supabase/migrations/` y se aplican en orden, por el nombre del archivo:
+
+| Migración                              | Qué crea                                                |
+| -------------------------------------- | ------------------------------------------------------- |
+| `20261222031518_games_and_scores.sql`  | Tablas `games` y `scores`, permisos, RLS y los 9 juegos |
+| `20261222031915_leaderboard_views.sql` | Vistas `leaderboard` y `game_stats`                     |
+
+Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
+
+```bash
+npx supabase init                                # solo si no existe supabase/config.toml
+npx supabase login
+npx supabase link --project-ref <ref-del-proyecto>
+npx supabase db push                             # aplica las migraciones pendientes
+```
+
+También puedes pegar cada archivo, en orden, en el SQL Editor del panel.
+
+Después de cambiar el esquema, vuelve a generar los tipos en `lib/supabase/database.types.ts`:
+
+```bash
+npx supabase gen types typescript --linked > lib/supabase/database.types.ts
+```
+
+El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (consultas con caché), `save-score.ts` (guardar puntuaciones), `or-null.ts` y `format-date.ts` (auxiliares) y `supabase/public.ts` (cliente sin cookies). Si no carga el catálogo, se muestra `app/error.tsx`.
 
 ## Juegos
 
@@ -56,7 +81,9 @@ Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado d
 | Mediano   | 50     |
 | Pequeño   | 100    |
 
-Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. La puntuación solo se ve en pantalla: todavía no se guarda.
+Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. Al terminar, quien haya iniciado sesión puede guardar su puntuación. Las clasificaciones del detalle del juego y del Salón de la Fama muestran la mejor marca de cada nombre.
+
+La sesión todavía es simulada: se pierde al recargar y la base no la comprueba, así que cualquiera con la clave publicable puede insertar puntuaciones.
 
 ## Usa Spec Driven Design
 

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { GameCard } from "@/components/game-card";
 import { CATEGORIES, GAMES } from "@/lib/games";
+import type { GameStats } from "@/lib/scores";
 
-export function Library() {
+export function Library({ stats }: { stats: Record<string, GameStats> }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState(CATEGORIES[0]);
 
@@ -52,7 +53,7 @@ export function Library() {
 
       <div className="av-grid">
         {games.map((game) => (
-          <GameCard key={game.id} game={game} />
+          <GameCard key={game.id} game={game} best={stats[game.id]?.best} />
         ))}
         {games.length === 0 && (
           <div className="col-span-full p-20 text-center text-ink-faint">

@@ -5,10 +5,7 @@ import { createClient } from "@/lib/supabase/public";
 
 // Server only. The errors are thrown so that a failure is never cached.
 
-// best and plays stay in Game until the screens read them from the scores
-type CatalogGame = Omit<Game, "best" | "plays">;
-
-function toGame(row: Tables<"games">): CatalogGame {
+function toGame(row: Tables<"games">): Game {
   return {
     id: row.id,
     title: row.title,
@@ -23,7 +20,7 @@ function toGame(row: Tables<"games">): CatalogGame {
 }
 
 /** The whole catalog, ordered by position. */
-export async function getGames(): Promise<CatalogGame[]> {
+export async function getGames(): Promise<Game[]> {
   "use cache";
   cacheTag("games");
   cacheLife("hours");
@@ -40,7 +37,7 @@ export async function getGames(): Promise<CatalogGame[]> {
   return data.map(toGame);
 }
 
-export async function getGame(id: string): Promise<CatalogGame | undefined> {
+export async function getGame(id: string): Promise<Game | undefined> {
   const games = await getGames();
   return games.find((game) => game.id === id);
 }

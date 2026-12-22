@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Leaderboard } from "@/components/leaderboard";
 import { GAMES, getGame } from "@/lib/games";
+import { getGameStats } from "@/lib/score-queries";
 import { seededScores } from "@/lib/scores";
 
 // The whole page depends on the id, so there is no shared shell to show first.
@@ -15,6 +16,8 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
   const { id } = await params;
   const game = getGame(id);
   if (!game) notFound();
+
+  const stats = (await getGameStats())[game.id];
 
   return (
     <div className="av-detail fade-in">
@@ -34,12 +37,14 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
           <div className="stat-strip">
             <div>
               <div className="l">Partidas</div>
-              <div className="v">{game.plays}</div>
+              <div className="v">
+                {(stats?.plays ?? 0).toLocaleString("es-ES")}
+              </div>
             </div>
             <div>
               <div className="l">Mejor global</div>
               <div className="v text-magenta text-shadow-[0_0_6px_rgba(255,0,110,0.5)]">
-                {game.best.toLocaleString("es-ES")}
+                {stats?.best.toLocaleString("es-ES") ?? "—"}
               </div>
             </div>
             <div>
@@ -50,7 +55,10 @@ export default async function GamePage({ params }: PageProps<"/games/[id]">) {
             </div>
           </div>
           <div className="detail-actions">
-            <Link href={`/games/${game.id}/play`} className="btn xl pulse text-center">
+            <Link
+              href={`/games/${game.id}/play`}
+              className="btn xl pulse text-center"
+            >
               ▶ JUGAR AHORA
             </Link>
             <Link href="/games" className="btn ghost lg text-center">

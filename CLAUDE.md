@@ -37,6 +37,10 @@ Keep every SQL change in `supabase/migrations/`, named with the version Supabase
 | `leaderboard` | View (`security_invoker`). Best mark of each name per game, with `rank`; on a tie the oldest mark wins                                   |
 | `game_stats`  | View (`security_invoker`). `best` and `plays` (saved scores) per game with scores                                                        |
 
+## Scope of changes
+
+Do only what was asked. Ask before creating files, adding features or changing things that were not requested.
+
 ## Commands
 
 ```bash

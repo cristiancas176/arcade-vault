@@ -1,6 +1,6 @@
 # SPEC 09 — Cuarto juego jugable: SERPENTINA
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-23
 > **Objetivo:** Hacer jugable SERPENTINA (`/games/serpentina/play`) con su leaderboard, como un Snake creado desde cero con las frutas de `references/templates/snake-assets/`.

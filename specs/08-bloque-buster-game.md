@@ -1,6 +1,6 @@
 # SPEC 08 — Tercer juego jugable: BLOQUE BUSTER
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-22
 > **Objetivo:** Hacer jugable BLOQUE BUSTER (`/games/bloque-buster/play`) con su leaderboard, portando a TypeScript el juego de `references/started-games/04-arkanoid/`.

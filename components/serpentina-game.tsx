@@ -4,7 +4,14 @@
 // The Spriters Resource. Nothing here is global state: the helpers receive the
 // snake or scene they need and return new values.
 
-import type { GamePhase } from "@/components/game-contract";
+import { useEffect, useImperativeHandle, useRef } from "react";
+
+import type {
+  GameControls,
+  GamePhase,
+  GameProps,
+  PlayStats,
+} from "@/components/game-contract";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const W = 800;
@@ -23,6 +30,9 @@ const MAX_SPEED = 18;
 /** Turns waiting to be applied, one per step */
 const MAX_QUEUED_TURNS = 2;
 
+/** Longest step of the loop, in ms */
+const MAX_DT = 50;
+
 const SPRITESHEET_SRC = "/games/serpentina/fruits.png";
 
 /** A cell of the board, or a one cell step when used as a direction */
@@ -36,6 +46,12 @@ const DIRECTIONS: Partial<Record<string, Cell>> = {
 };
 
 const START_DIRECTION: Cell = { x: 1, y: 0 };
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement && target.matches("input, textarea, select")
+  );
+}
 
 // ── Sprites ──────────────────────────────────────────────────────────────────
 // Pixel art row of fruits.png. All of them share `y` and height.
@@ -227,4 +243,243 @@ function drawScene(
   if (sheet && fruit) drawFruit(ctx, sheet, fruit);
   drawSnake(ctx, snake, direction);
   if (phase === "idle") drawStartScreen(ctx);
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+export function SerpentinaGame({
+  ref,
+  paused,
+  onStats,
+  onPhase,
+  onGameOver,
+}: GameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The effect below reads the props through refs, so the loop never restarts
+  const onStatsRef = useRef(onStats);
+  const onPhaseRef = useRef(onPhase);
+  const onGameOverRef = useRef(onGameOver);
+  const pausedRef = useRef(paused);
+  const controlsRef = useRef<GameControls | null>(null);
+
+  useEffect(() => {
+    onStatsRef.current = onStats;
+    onPhaseRef.current = onPhase;
+    onGameOverRef.current = onGameOver;
+    pausedRef.current = paused;
+  }, [onStats, onPhase, onGameOver, paused]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => controlsRef.current?.start(),
+      restart: () => controlsRef.current?.restart(),
+      end: () => controlsRef.current?.end(),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Internal resolution scaled by devicePixelRatio, drawing in 800×600
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // ── Assets ──
+    // The game cannot start until the spritesheet is there
+    let sheetReady = false;
+    const sheet = new Image();
+    sheet.onload = () => {
+      sheetReady = true;
+    };
+    sheet.onerror = () => console.error(`Failed to load ${SPRITESHEET_SRC}`);
+    sheet.src = SPRITESHEET_SRC;
+
+    // ── Game state (lives only inside this effect) ──
+    let phase: GamePhase = "idle";
+    let snake = initialSnake();
+    let direction = START_DIRECTION;
+    let turns: Cell[] = [];
+    /** False while the snake waits for an arrow after losing a life */
+    let moving = false;
+    let fruit: Fruit | null = null;
+    let eaten = 0;
+    let score = 0;
+    let lives = START_LIVES;
+    let stepAccum = 0;
+    let lastStats: PlayStats | null = null;
+
+    const emitStats = () => {
+      const level = levelFor(eaten);
+      if (
+        lastStats &&
+        lastStats.score === score &&
+        lastStats.lives === lives &&
+        lastStats.level === level
+      )
+        return;
+      lastStats = { score, lives, level };
+      onStatsRef.current(lastStats);
+    };
+
+    const setPhase = (value: GamePhase) => {
+      phase = value;
+      onPhaseRef.current(value);
+    };
+
+    const finishGame = () => {
+      setPhase("gameover");
+      emitStats();
+      onGameOverRef.current(score);
+    };
+
+    /** Back to the starting cells, heading right */
+    const resetSnake = () => {
+      snake = initialSnake();
+      direction = START_DIRECTION;
+      turns = [];
+      stepAccum = 0;
+    };
+
+    const startGame = () => {
+      if (!sheetReady) return;
+      resetSnake();
+      moving = true;
+      fruit = placeFruit(snake);
+      eaten = 0;
+      score = 0;
+      lives = START_LIVES;
+      setPhase("playing");
+      emitStats();
+    };
+
+    const loseLife = () => {
+      lives -= 1;
+      if (lives === 0) {
+        finishGame();
+        return;
+      }
+      resetSnake();
+      moving = false;
+      // The same fruit stays, unless the snake reappears on top of it
+      const current = fruit;
+      if (current && snake.some((part) => sameCell(part, current))) {
+        fruit = placeFruit(snake);
+      }
+    };
+
+    /** Moves the snake one cell */
+    const step = () => {
+      direction = turns.shift() ?? direction;
+      const head = nextHead(snake, direction);
+      const eats = fruit !== null && sameCell(head, fruit);
+      if (crashes(snake, head, eats)) {
+        loseLife();
+        return;
+      }
+      snake = advance(snake, head, eats);
+      if (!eats) return;
+      score += FRUIT_POINTS;
+      eaten += 1;
+      fruit = placeFruit(snake);
+      // No free cell left: the board is full and the game is won
+      if (!fruit) finishGame();
+    };
+
+    /** Queues a turn; a 180° one is ignored */
+    const turn = (next: Cell) => {
+      const last = turns.at(-1) ?? direction;
+      if (isOpposite(next, last)) return;
+      moving = true;
+      if (!sameCell(next, last) && turns.length < MAX_QUEUED_TURNS) {
+        turns.push(next);
+      }
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+    };
+
+    // ── Input ──
+    const onKeyDown = (e: KeyboardEvent) => {
+      const arrow = DIRECTIONS[e.code];
+      if ((!arrow && e.code !== "Space") || isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      if (pausedRef.current) return;
+
+      if (phase === "idle") {
+        if (e.code === "Space" && !e.repeat) startGame();
+      } else if (arrow) {
+        turn(arrow);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    // ── Loop ──
+    onPhaseRef.current("idle");
+    emitStats();
+
+    let lastTime: number | null = null;
+    let rafId = 0;
+    const loop = (ts: number) => {
+      if (pausedRef.current) {
+        // Keep the last frame on screen. Without a previous timestamp the first
+        // dt after resuming is 0, so the snake does not jump.
+        lastTime = null;
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      const dt = lastTime === null ? 0 : Math.min(ts - lastTime, MAX_DT);
+      lastTime = ts;
+
+      if (phase === "playing" && moving) {
+        stepAccum += dt;
+        const interval = stepInterval(levelFor(eaten));
+        if (stepAccum >= interval) {
+          // Keeping the remainder holds the speed whatever the frame rate
+          stepAccum -= interval;
+          step();
+          emitStats();
+        }
+      }
+      drawScene(ctx, sheetReady ? sheet : null, {
+        phase,
+        snake,
+        direction,
+        fruit,
+      });
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      sheet.onload = null;
+      sheet.onerror = null;
+      controlsRef.current = null;
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 h-full w-full bg-black object-contain"
+      aria-label="SERPENTINA"
+    />
+  );
 }

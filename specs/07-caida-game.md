@@ -1,6 +1,6 @@
 # SPEC 07 — Segundo juego jugable: CAÍDA
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 06
 > **Fecha:** 2026-12-22
 > **Objetivo:** Hacer jugable CAÍDA (`/games/caida/play`) con su leaderboard, portando a TypeScript el juego de `references/started-games/03-tetris/`.

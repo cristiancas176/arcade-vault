@@ -4,7 +4,14 @@
 // assets/spritesheet.js). The spritesheet is by Petraheim. Nothing here is
 // global state: the helpers receive the objects they read or change.
 
-import type { GamePhase } from "@/components/game-contract";
+import { useEffect, useImperativeHandle, useRef } from "react";
+
+import type {
+  GameControls,
+  GamePhase,
+  GameProps,
+  PlayStats,
+} from "@/components/game-contract";
 
 // ── Constants ────────────────────────────────────────────────────────────────
 const W = 800;
@@ -32,6 +39,10 @@ const BLOCKS_Y = 80;
 const BLOCK_POINTS = 10;
 
 const START_LIVES = 3;
+/** Longest step of the loop, in seconds */
+const MAX_DT = 0.05;
+
+const GAME_KEYS = new Set(["ArrowLeft", "ArrowRight", "Space"]);
 
 const ASSETS = "/games/bloque-buster";
 const SPRITESHEET_SRC = `${ASSETS}/spritesheet-breakout.png`;
@@ -57,6 +68,12 @@ type Scene = {
   lives: number;
   level: number;
 };
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement && target.matches("input, textarea, select")
+  );
+}
 
 // ── Levels ───────────────────────────────────────────────────────────────────
 type Level = {
@@ -317,4 +334,292 @@ function drawScene(
 
   if (phase === "playing") drawHud(ctx, sheet, scene);
   if (phase === "idle") drawStartScreen(ctx);
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+export function BloqueBusterGame({
+  ref,
+  paused,
+  onStats,
+  onPhase,
+  onGameOver,
+}: GameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The effect below reads the props through refs, so the loop never restarts
+  const onStatsRef = useRef(onStats);
+  const onPhaseRef = useRef(onPhase);
+  const onGameOverRef = useRef(onGameOver);
+  const pausedRef = useRef(paused);
+  const controlsRef = useRef<GameControls | null>(null);
+
+  useEffect(() => {
+    onStatsRef.current = onStats;
+    onPhaseRef.current = onPhase;
+    onGameOverRef.current = onGameOver;
+    pausedRef.current = paused;
+  }, [onStats, onPhase, onGameOver, paused]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => controlsRef.current?.start(),
+      restart: () => controlsRef.current?.restart(),
+      end: () => controlsRef.current?.end(),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Internal resolution scaled by devicePixelRatio, drawing in 800×600
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // ── Assets ──
+    // The game cannot start until the spritesheet is there
+    let sheetReady = false;
+    const sheet = new Image();
+    sheet.onload = () => {
+      sheetReady = true;
+    };
+    sheet.onerror = () => console.error(`Failed to load ${SPRITESHEET_SRC}`);
+    sheet.src = SPRITESHEET_SRC;
+
+    const bounceSound = new Audio(BOUNCE_SOUND_SRC);
+    const breakSound = new Audio(BREAK_SOUND_SRC);
+    const playing = new Set<HTMLAudioElement>();
+
+    /** A copy each time, so that sounds can overlap */
+    const playSound = (sound: HTMLAudioElement) => {
+      const copy = sound.cloneNode() as HTMLAudioElement;
+      playing.add(copy);
+      copy.onended = () => playing.delete(copy);
+      // The browser may refuse to play it: the game goes on without sound
+      copy.play().catch(() => playing.delete(copy));
+    };
+
+    // ── Game state (lives only inside this effect) ──
+    let phase: GamePhase = "idle";
+    let score = 0;
+    let lives = START_LIVES;
+    let level = 1;
+    let blocks = createBlocks(level);
+    let explosions: Explosion[] = [];
+    let paddleX = (W - PADDLE_W) / 2;
+    let ball = restingBall(paddleX);
+    /** False while the ball waits on the paddle */
+    let served = false;
+    const keys: Record<string, boolean> = {};
+    let lastStats: PlayStats | null = null;
+
+    const emitStats = () => {
+      if (
+        lastStats &&
+        lastStats.score === score &&
+        lastStats.lives === lives &&
+        lastStats.level === level
+      )
+        return;
+      lastStats = { score, lives, level };
+      onStatsRef.current(lastStats);
+    };
+
+    const setPhase = (value: GamePhase) => {
+      phase = value;
+      onPhaseRef.current(value);
+    };
+
+    const finishGame = () => {
+      setPhase("gameover");
+      emitStats();
+      onGameOverRef.current(score);
+    };
+
+    /** Puts the ball back on the paddle */
+    const waitForServe = () => {
+      served = false;
+      ball = restingBall(paddleX);
+    };
+
+    const serve = () => {
+      if (served) return;
+      served = true;
+      serveBall(ball, level);
+    };
+
+    const loadLevel = (value: number) => {
+      level = value;
+      blocks = createBlocks(level);
+      explosions = [];
+      waitForServe();
+    };
+
+    const startGame = () => {
+      if (!sheetReady) return;
+      score = 0;
+      lives = START_LIVES;
+      paddleX = (W - PADDLE_W) / 2;
+      loadLevel(1);
+      setPhase("playing");
+      emitStats();
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+    };
+
+    // ── Input ──
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      if (pausedRef.current) return;
+
+      if (e.code !== "Space") {
+        keys[e.code] = true;
+        return;
+      }
+      // Holding the Space that started the game must not serve the ball
+      if (e.repeat) return;
+      if (phase === "idle") startGame();
+      else serve();
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keys[e.code] = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (phase !== "playing" || pausedRef.current) return;
+      // The 800×600 image is centred in the element without stretching
+      const rect = canvas.getBoundingClientRect();
+      const scale = Math.min(rect.width / W, rect.height / H);
+      const left = rect.left + (rect.width - W * scale) / 2;
+      const x = (e.clientX - left) / scale;
+      paddleX = clampPaddleX(x - PADDLE_W / 2);
+    };
+    const onClick = () => {
+      if (phase === "playing" && !pausedRef.current) serve();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    canvas.addEventListener("mousemove", onMouseMove);
+    canvas.addEventListener("click", onClick);
+
+    // ── Loop ──
+    const breakBlock = (index: number) => {
+      const [block] = blocks.splice(index, 1);
+      explosions.push({ ...block, elapsed: 0 });
+      score += BLOCK_POINTS;
+      ball.vy = -ball.vy;
+      playSound(breakSound);
+      if (blocks.length) return;
+      if (level < LEVELS.length) loadLevel(level + 1);
+      else finishGame();
+    };
+
+    const loseBall = () => {
+      lives -= 1;
+      if (lives === 0) finishGame();
+      else waitForServe();
+    };
+
+    /** `dt` in seconds */
+    const update = (dt: number) => {
+      const direction = Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft);
+      paddleX = clampPaddleX(paddleX + direction * PADDLE_SPEED * dt);
+
+      if (!served) {
+        ball = restingBall(paddleX);
+        return;
+      }
+
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      const onWall = bounceOnWalls(ball);
+      const onPaddle = bounceOnPaddle(ball, paddleX);
+      if (onWall || onPaddle) playSound(bounceSound);
+
+      const index = hitBlockIndex(blocks, ball);
+      if (index !== -1) breakBlock(index);
+      // Not served any more when that block was the last one of its level
+      if (served && phase === "playing" && ball.y > H) loseBall();
+    };
+
+    onPhaseRef.current("idle");
+    emitStats();
+
+    let lastTime: number | null = null;
+    let rafId = 0;
+    const loop = (ts: number) => {
+      if (pausedRef.current) {
+        // Keep the last frame on screen. Without a previous timestamp the first
+        // dt after resuming is 0, so the ball does not jump.
+        lastTime = null;
+        rafId = requestAnimationFrame(loop);
+        return;
+      }
+      const dt =
+        lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
+      lastTime = ts;
+
+      // They also finish after the game is over
+      for (const explosion of explosions) explosion.elapsed += dt * 1000;
+      explosions = explosions.filter((e) => e.elapsed < EXPLOSION_DURATION);
+
+      if (phase === "playing") {
+        update(dt);
+        emitStats();
+      }
+      if (sheetReady) {
+        drawScene(ctx, sheet, {
+          phase,
+          blocks,
+          explosions,
+          paddleX,
+          ball,
+          score,
+          lives,
+          level,
+        });
+      }
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      canvas.removeEventListener("mousemove", onMouseMove);
+      canvas.removeEventListener("click", onClick);
+      sheet.onload = null;
+      sheet.onerror = null;
+      for (const sound of playing) sound.pause();
+      playing.clear();
+      controlsRef.current = null;
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 h-full w-full bg-black object-contain"
+      aria-label="BLOQUE BUSTER"
+    />
+  );
 }

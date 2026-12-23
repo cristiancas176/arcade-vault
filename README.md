@@ -36,11 +36,12 @@ El build también lee la base de datos: si falta una variable o el proyecto est�
 
 Los cambios de la base están en `supabase/migrations/` y se aplican en orden, por el nombre del archivo:
 
-| Migración                              | Qué crea                                                |
-| -------------------------------------- | ------------------------------------------------------- |
-| `20261222031518_games_and_scores.sql`  | Tablas `games` y `scores`, permisos, RLS y los 9 juegos |
-| `20261222031915_leaderboard_views.sql` | Vistas `leaderboard` y `game_stats`                     |
-| `20261222235317_caida_playable.sql`    | Activa CAÍDA como juego jugable                         |
+| Migración                                   | Qué crea                                                |
+| ------------------------------------------- | ------------------------------------------------------- |
+| `20261222031518_games_and_scores.sql`       | Tablas `games` y `scores`, permisos, RLS y los 9 juegos |
+| `20261222031915_leaderboard_views.sql`      | Vistas `leaderboard` y `game_stats`                     |
+| `20261222235317_caida_playable.sql`         | Activa CAÍDA como juego jugable                         |
+| `20261223013444_bloque_buster_playable.sql` | Activa BLOQUE BUSTER como juego jugable                 |
 
 Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
 
@@ -108,6 +109,20 @@ Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado d
 | Caída instantánea | 2 por cada fila recorrida |
 
 Además de las 7 piezas clásicas sale la «tuerca», un anillo de 3×3. El nivel sube cada 10 líneas y las piezas caen más rápido. La partida termina cuando una pieza nueva no cabe. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
+
+### BLOQUE BUSTER
+
+Es el tercer juego jugable (`/games/bloque-buster/play`). Es un port a TypeScript del Arkanoid en JavaScript de `references/started-games/04-arkanoid/`. El spritesheet es obra de **Petraheim**. Todo el juego está en `components/bloque-buster-game.tsx`, y el spritesheet y los sonidos en `public/games/bloque-buster/`.
+
+Se empieza con Espacio desde el cartel de inicio. La pelota espera sobre la paleta hasta que se saca, al empezar, tras perder una vida y al cambiar de nivel. Se controla con teclado y ratón de escritorio.
+
+| Entrada          | Acción            |
+| ---------------- | ----------------- |
+| `←` `→` o ratón  | Mover la paleta   |
+| `Espacio` o clic | Sacar la pelota   |
+| `P`              | Pausar y reanudar |
+
+Cada bloque vale 10 puntos. Hay 3 vidas y 5 niveles, cada uno con su patrón y la pelota más rápida. La partida termina al perder las 3 vidas, al romper el último bloque del nivel 5 o al pulsar FIN. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
 
 La sesión todavía es simulada: se pierde al recargar y la base no la comprueba, así que cualquiera con la clave publicable puede insertar puntuaciones.
 

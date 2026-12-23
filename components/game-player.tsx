@@ -2,29 +2,32 @@
 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import {
-  AsteroidsGame,
-  type AsteroidsControls,
-  type AsteroidsPhase,
-  type AsteroidsStats,
-} from "@/components/asteroids-game";
+import type {
+  GameControls,
+  GamePhase,
+  PlayStats,
+} from "@/components/game-contract";
 import { GameOverModal } from "@/components/game-over-modal";
+import { GAME_REGISTRY } from "@/components/game-registry";
 import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
-const INITIAL_STATS: AsteroidsStats = { score: 0, lives: 3, level: 1 };
+const MOCK_STATS: PlayStats = { score: 0, lives: 3, level: 1 };
 
-/** Games with `playable` run for real on a canvas; the rest keep the static mock-up. */
+/** Games with `playable` and a registry entry run for real; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
+  const entry = game.playable ? GAME_REGISTRY[game.id] : undefined;
+  const GameCanvas = entry?.component;
+  const playable = entry !== undefined;
+  const initialStats = entry?.initialStats ?? MOCK_STATS;
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [stats, setStats] = useState(INITIAL_STATS);
-  const [phase, setPhase] = useState<AsteroidsPhase>("idle");
+  const [stats, setStats] = useState(initialStats);
+  const [phase, setPhase] = useState<GamePhase>("idle");
   const [finalScore, setFinalScore] = useState(0);
-  const controlsRef = useRef<AsteroidsControls>(null);
+  const controlsRef = useRef<GameControls>(null);
   const playerName = user?.name ?? "INVITADO";
-  const playable = game.playable === true;
   // The mock-ups have no phases: their buttons are always active
   const canAct = !playable || phase === "playing";
 
@@ -33,11 +36,11 @@ export function GamePlayer({ game }: { game: Game }) {
     return () => {
       setPaused(false);
       setOver(false);
-      setStats(INITIAL_STATS);
+      setStats(initialStats);
       setPhase("idle");
       setFinalScore(0);
     };
-  }, []);
+  }, [initialStats]);
 
   // Pause shortcuts. Effects are cleaned up when the route is hidden, so they
   // only listen while the player is visible.
@@ -97,14 +100,22 @@ export function GamePlayer({ game }: { game: Game }) {
             <div className="l">Puntuación</div>
             <div className="v">{stats.score}</div>
           </div>
-          <div className="hud-stat lives">
-            <div className="l">Vidas</div>
-            <div className="v">
-              {stats.lives > 0
-                ? Array.from({ length: stats.lives }, () => "♥").join(" ")
-                : "\u00a0"}
+          {stats.lives !== undefined && (
+            <div className="hud-stat lives">
+              <div className="l">Vidas</div>
+              <div className="v">
+                {stats.lives > 0
+                  ? Array.from({ length: stats.lives }, () => "♥").join(" ")
+                  : "\u00a0"}
+              </div>
             </div>
-          </div>
+          )}
+          {stats.lines !== undefined && (
+            <div className="hud-stat">
+              <div className="l">Líneas</div>
+              <div className="v">{stats.lines}</div>
+            </div>
+          )}
           <div className="hud-stat level">
             <div className="l">Nivel</div>
             <div className="v">{String(stats.level).padStart(2, "0")}</div>
@@ -139,8 +150,8 @@ export function GamePlayer({ game }: { game: Game }) {
 
       <div className="crt">
         <div className="crt-screen">
-          {playable ? (
-            <AsteroidsGame
+          {GameCanvas ? (
+            <GameCanvas
               ref={controlsRef}
               paused={paused}
               onStats={setStats}

@@ -1,6 +1,6 @@
 # SPEC 06 — Tabla de juegos y leaderboard en Supabase
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 02, SPEC 04, SPEC 05
 > **Fecha:** 2026-12-21
 > **Objetivo:** Guardar en Supabase el catálogo de juegos y las puntuaciones, y mostrar clasificaciones reales en el detalle del juego y en el Salón de la Fama.

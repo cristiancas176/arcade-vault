@@ -6,6 +6,7 @@ import { AsteroidsGame } from "@/components/asteroids-game";
 import { BloqueBusterGame } from "@/components/bloque-buster-game";
 import { CaidaGame } from "@/components/caida-game";
 import type { GameProps, PlayStats } from "@/components/game-contract";
+import { SerpentinaGame } from "@/components/serpentina-game";
 
 export type GameEntry = {
   component: ComponentType<GameProps>;
@@ -24,6 +25,10 @@ export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
   },
   "bloque-buster": {
     component: BloqueBusterGame,
+    initialStats: { score: 0, lives: 3, level: 1 },
+  },
+  serpentina: {
+    component: SerpentinaGame,
     initialStats: { score: 0, lives: 3, level: 1 },
   },
 };

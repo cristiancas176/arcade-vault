@@ -1,11 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import type {
-  GameControls,
-  GamePhase,
-  PlayStats,
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import {
+  GAME_SKINS,
+  type GameControls,
+  type GamePhase,
+  type GameSkin,
+  type PlayStats,
 } from "@/components/game-contract";
 import { GameOverModal } from "@/components/game-over-modal";
 import { GAME_REGISTRY } from "@/components/game-registry";
@@ -13,6 +21,52 @@ import { useSession } from "@/components/session-provider";
 import type { Game } from "@/lib/games";
 
 const MOCK_STATS: PlayStats = { score: 0, lives: 3, level: 1 };
+
+// ── Skin preference ──────────────────────────────────────────────────────────
+// One for every game, kept in localStorage
+const SKIN_KEY = "arcade-vault:skin";
+const SKIN_LABELS: Record<GameSkin, string> = {
+  clasico: "CLÁSICO",
+  neon: "NEÓN",
+  retro: "RETRO",
+};
+
+const skinListeners = new Set<() => void>();
+/** The choice that could not be stored; it lasts until the page is reloaded */
+let unsavedSkin: GameSkin | null = null;
+
+function readSkin(): GameSkin {
+  if (unsavedSkin) return unsavedSkin;
+  try {
+    const stored = window.localStorage.getItem(SKIN_KEY);
+    return GAME_SKINS.find((skin) => skin === stored) ?? "clasico";
+  } catch {
+    return "clasico";
+  }
+}
+
+/** The server does not know the preference: it renders the default one */
+const serverSkin = (): GameSkin => "clasico";
+
+function saveSkin(skin: GameSkin) {
+  try {
+    window.localStorage.setItem(SKIN_KEY, skin);
+    unsavedSkin = null;
+  } catch {
+    unsavedSkin = skin;
+  }
+  skinListeners.forEach((listener) => listener());
+}
+
+function subscribeSkin(listener: () => void) {
+  skinListeners.add(listener);
+  // Changes made in other tabs
+  window.addEventListener("storage", listener);
+  return () => {
+    skinListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
 
 /** Games with `playable` and a registry entry run for real; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
@@ -27,6 +81,7 @@ export function GamePlayer({ game }: { game: Game }) {
   const [phase, setPhase] = useState<GamePhase>("idle");
   const [finalScore, setFinalScore] = useState(0);
   const controlsRef = useRef<GameControls>(null);
+  const skin = useSyncExternalStore(subscribeSkin, readSkin, serverSkin);
   const playerName = user?.name ?? "INVITADO";
   // The mock-ups have no phases: their buttons are always active
   const canAct = !playable || phase === "playing";
@@ -146,6 +201,32 @@ export function GamePlayer({ game }: { game: Game }) {
             SALIR
           </Link>
         </div>
+        {entry?.skins && (
+          <div
+            role="group"
+            aria-label="Skin"
+            className="flex w-full flex-wrap items-center gap-2"
+          >
+            <span className="mono mr-1 text-[10px] tracking-[0.14em] text-ink-faint uppercase max-sm:w-full">
+              Skin
+            </span>
+            {GAME_SKINS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                className={option === skin ? "chip active" : "chip"}
+                aria-pressed={option === skin}
+                onClick={(event) => {
+                  // Same as PAUSA: Space must reach the game, not this button
+                  event.currentTarget.blur();
+                  saveSkin(option);
+                }}
+              >
+                {SKIN_LABELS[option]}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="crt">
@@ -154,6 +235,7 @@ export function GamePlayer({ game }: { game: Game }) {
             <GameCanvas
               ref={controlsRef}
               paused={paused}
+              skin={skin}
               onStats={setStats}
               onPhase={setPhase}
               onGameOver={handleGameOver}

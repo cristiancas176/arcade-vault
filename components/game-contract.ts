@@ -3,6 +3,10 @@
 
 export type GamePhase = "idle" | "playing" | "gameover";
 
+/** Visual only. The first one is the default */
+export const GAME_SKINS = ["clasico", "neon", "retro"] as const;
+export type GameSkin = (typeof GAME_SKINS)[number];
+
 /** HUD figures. The player only shows `lives` and `lines` when present. */
 export type PlayStats = {
   score: number;
@@ -24,6 +28,8 @@ export type GameControls = {
 export type GameProps = {
   ref: React.Ref<GameControls>;
   paused: boolean;
+  /** Can change at any moment; only games registered with `skins` use it */
+  skin: GameSkin;
   /** Called when any value changes */
   onStats: (stats: PlayStats) => void;
   /** Called when the phase changes */

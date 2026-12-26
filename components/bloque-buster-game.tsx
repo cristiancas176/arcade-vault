@@ -10,6 +10,7 @@ import type {
   GameControls,
   GamePhase,
   GameProps,
+  GameSkin,
   PlayStats,
 } from "@/components/game-contract";
 
@@ -68,6 +69,93 @@ type Scene = {
   lives: number;
   level: number;
 };
+
+// ── Skins ────────────────────────────────────────────────────────────────────
+// Visual only: every shape fits the rectangle of the sprite it replaces
+type Shapes = {
+  blocks: Record<BlockColor, string>;
+  paddle: string;
+  paddleEnd: string;
+  ball: string;
+  ballGlow: string;
+};
+
+type Palette = {
+  background: string;
+  hud: string;
+  title: string;
+  dim: string;
+  /** Blur of the glow in logical pixels; 0 draws flat */
+  glow: number;
+  /** null draws the spritesheet */
+  shapes: Shapes | null;
+};
+
+const PALETTES: Record<GameSkin, Palette> = {
+  clasico: {
+    background: "#000",
+    hud: "#fff",
+    title: "#fff",
+    dim: "rgba(255,255,255,0.65)",
+    glow: 0,
+    shapes: null,
+  },
+  neon: {
+    background: "#07001a",
+    hud: "#d9fbff",
+    title: "#00f5ff",
+    dim: "#b9b4ff",
+    glow: 12,
+    shapes: {
+      blocks: {
+        gray: "#c8d6ff",
+        red: "#ff3b30",
+        yellow: "#f5ff00",
+        cyan: "#00f5ff",
+        magenta: "#b14dff",
+        hotpink: "#ff2bd6",
+        green: "#39ff14",
+      },
+      paddle: "#00f5ff",
+      paddleEnd: "#ff2bd6",
+      ball: "#fff",
+      ballGlow: "#f5ff00",
+    },
+  },
+  // Flat colours inspired by the PICO-8 palette
+  retro: {
+    background: "#1d2b53",
+    hud: "#fff1e8",
+    title: "#ffec27",
+    dim: "#c2c3c7",
+    glow: 0,
+    shapes: {
+      blocks: {
+        gray: "#c2c3c7",
+        red: "#ff004d",
+        yellow: "#ffec27",
+        cyan: "#29adff",
+        magenta: "#83769c",
+        hotpink: "#ff77a8",
+        green: "#00e436",
+      },
+      paddle: "#ffa300",
+      paddleEnd: "#ab5236",
+      ball: "#fff1e8",
+      ballGlow: "#fff1e8",
+    },
+  },
+};
+
+/** `shadowBlur` ignores the canvas transform, so it is scaled here */
+function setGlow(
+  ctx: CanvasRenderingContext2D,
+  { glow }: Palette,
+  color: string,
+) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = glow * (window.devicePixelRatio || 1);
+}
 
 function isTextField(target: EventTarget | null) {
   return (
@@ -279,13 +367,162 @@ function drawSprite(
   ctx.drawImage(sheet, sx, sy, sw, sh, x, y, w, h);
 }
 
-/** Score on the left, level in the middle, one ball per life on the right */
-function drawHud(
-  ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement,
-  { score, lives, level }: Scene,
+/** Room around a neon block for its glow, in logical pixels */
+const GLOW_PAD = 16;
+
+/** Neon blocks are drawn once per color: 60 shadows a frame are too many */
+function createGlowBlock(palette: Palette, color: string) {
+  const dpr = window.devicePixelRatio || 1;
+  const tile = document.createElement("canvas");
+  tile.width = (BLOCK_W + 2 * GLOW_PAD) * dpr;
+  tile.height = (BLOCK_H + 2 * GLOW_PAD) * dpr;
+  const ctx = tile.getContext("2d");
+  if (!ctx) return tile;
+  ctx.scale(dpr, dpr);
+  ctx.translate(GLOW_PAD, GLOW_PAD);
+  setGlow(ctx, palette, color);
+  ctx.fillStyle = color;
+  ctx.globalAlpha = 0.3;
+  ctx.fillRect(3, 3, BLOCK_W - 6, BLOCK_H - 6);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(3, 3, BLOCK_W - 6, BLOCK_H - 6);
+  return tile;
+}
+
+/** What the drawing functions need besides the scene */
+type Painter = {
+  ctx: CanvasRenderingContext2D;
+  sheet: HTMLImageElement;
+  palette: Palette;
+  /** Neon blocks already drawn, by color */
+  tiles: Map<string, HTMLCanvasElement>;
+};
+
+function drawBlock(
+  { ctx, sheet, palette, tiles }: Painter,
+  { x, y, color }: Block,
 ) {
-  ctx.fillStyle = "#fff";
+  const { shapes } = palette;
+  if (!shapes) {
+    drawSprite(ctx, sheet, blockSprite(color), x, y, BLOCK_W, BLOCK_H);
+    return;
+  }
+  const fill = shapes.blocks[color];
+  if (palette.glow) {
+    let tile = tiles.get(fill);
+    if (!tile) {
+      tile = createGlowBlock(palette, fill);
+      tiles.set(fill, tile);
+    }
+    ctx.drawImage(
+      tile,
+      x - GLOW_PAD,
+      y - GLOW_PAD,
+      BLOCK_W + 2 * GLOW_PAD,
+      BLOCK_H + 2 * GLOW_PAD,
+    );
+    return;
+  }
+  ctx.fillStyle = fill;
+  ctx.fillRect(x + 1, y + 1, BLOCK_W - 2, BLOCK_H - 2);
+  // Pixel highlight
+  ctx.fillStyle = "#fff1e8";
+  ctx.fillRect(x + 5, y + 5, 8, 4);
+}
+
+function drawExplosion(painter: Painter, explosion: Explosion) {
+  const { ctx, sheet, palette } = painter;
+  const { x, y, color, elapsed } = explosion;
+  const { shapes } = palette;
+  if (!shapes) {
+    const sprite = explosionSprite(explosion);
+    drawSprite(ctx, sheet, sprite, x, y, BLOCK_W, BLOCK_H);
+    return;
+  }
+  // Same four frames as the sprite animation
+  const frame = Math.min(
+    Math.floor((elapsed / EXPLOSION_DURATION) * EXPLOSION_FRAMES),
+    EXPLOSION_FRAMES - 1,
+  );
+  const fill = shapes.blocks[color];
+  if (palette.glow) {
+    const grow = frame * 4;
+    ctx.save();
+    setGlow(ctx, palette, fill);
+    ctx.globalAlpha = 1 - frame * 0.22;
+    ctx.strokeStyle = fill;
+    ctx.lineWidth = 3;
+    ctx.strokeRect(
+      x + 3 - grow,
+      y + 3 - grow,
+      BLOCK_W - 6 + 2 * grow,
+      BLOCK_H - 6 + 2 * grow,
+    );
+    ctx.restore();
+    return;
+  }
+  // Six squares that shrink as they fly apart
+  const size = 12 - frame * 3;
+  const spread = 1 + frame * 0.3;
+  ctx.fillStyle = fill;
+  for (const dx of [-20, 0, 20]) {
+    for (const dy of [-6, 6]) {
+      ctx.fillRect(
+        x + BLOCK_W / 2 + dx * spread - size / 2,
+        y + BLOCK_H / 2 + dy * spread - size / 2,
+        size,
+        size,
+      );
+    }
+  }
+}
+
+function drawPaddle({ ctx, sheet, palette }: Painter, x: number) {
+  const { shapes } = palette;
+  if (!shapes) {
+    drawSprite(ctx, sheet, PADDLE_SPRITE, x, PADDLE_Y, PADDLE_W, PADDLE_H);
+    return;
+  }
+  const END_W = 12;
+  setGlow(ctx, palette, shapes.paddle);
+  ctx.fillStyle = shapes.paddle;
+  ctx.fillRect(x + END_W, PADDLE_Y, PADDLE_W - 2 * END_W, PADDLE_H);
+  setGlow(ctx, palette, shapes.paddleEnd);
+  ctx.fillStyle = shapes.paddleEnd;
+  ctx.fillRect(x, PADDLE_Y, END_W, PADDLE_H);
+  ctx.fillRect(x + PADDLE_W - END_W, PADDLE_Y, END_W, PADDLE_H);
+  ctx.shadowBlur = 0;
+}
+
+/** The ball in play and each life of the HUD */
+function drawBall({ ctx, sheet, palette }: Painter, x: number, y: number) {
+  const { shapes } = palette;
+  if (!shapes) {
+    drawSprite(ctx, sheet, BALL_SPRITE, x, y, BALL_SIZE, BALL_SIZE);
+    return;
+  }
+  setGlow(ctx, palette, shapes.ballGlow);
+  ctx.fillStyle = shapes.ball;
+  if (palette.glow) {
+    ctx.beginPath();
+    ctx.arc(x + BALL_SIZE / 2, y + BALL_SIZE / 2, 7, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    // A circle made of pixels
+    ctx.fillRect(x + 4, y, 8, 16);
+    ctx.fillRect(x + 2, y + 2, 12, 12);
+    ctx.fillRect(x, y + 4, 16, 8);
+  }
+  ctx.shadowBlur = 0;
+}
+
+/** Score on the left, level in the middle, one ball per life on the right */
+function drawHud(painter: Painter, { score, lives, level }: Scene) {
+  const { ctx, palette } = painter;
+  setGlow(ctx, palette, palette.hud);
+  ctx.fillStyle = palette.hud;
   ctx.font = "bold 18px monospace";
   ctx.textBaseline = "top";
   ctx.textAlign = "left";
@@ -294,52 +531,49 @@ function drawHud(
   ctx.fillText(`Nivel: ${level}`, W / 2, 10);
   for (let i = 0; i < lives; i++) {
     const x = W - 10 - (lives - i) * (BALL_SIZE + 4);
-    drawSprite(ctx, sheet, BALL_SPRITE, x, 10, BALL_SIZE, BALL_SIZE);
+    drawBall(painter, x, 10);
   }
+  ctx.shadowBlur = 0;
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D) {
+function drawStartScreen({ ctx, palette }: Painter) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#fff";
+  setGlow(ctx, palette, palette.title);
+  ctx.fillStyle = palette.title;
   ctx.font = "bold 46px monospace";
   ctx.fillText("BLOQUE BUSTER", W / 2, H / 2 + 42);
   ctx.font = "18px monospace";
-  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  setGlow(ctx, palette, palette.dim);
+  ctx.fillStyle = palette.dim;
   ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 82);
   ctx.font = "14px monospace";
   ctx.fillText("← → / RATÓN MOVER · ESPACIO / CLIC SACAR", W / 2, H / 2 + 112);
+  ctx.shadowBlur = 0;
 }
 
-/** `sheet` must already be loaded */
-function drawScene(
-  ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement,
-  scene: Scene,
-) {
+/** `painter.sheet` must already be loaded */
+function drawScene(painter: Painter, scene: Scene) {
+  const { ctx, palette } = painter;
   const { phase, blocks, explosions, paddleX, ball } = scene;
-  ctx.fillStyle = "#000";
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, W, H);
 
-  for (const { x, y, color } of blocks) {
-    drawSprite(ctx, sheet, blockSprite(color), x, y, BLOCK_W, BLOCK_H);
-  }
-  for (const explosion of explosions) {
-    const { x, y } = explosion;
-    const sprite = explosionSprite(explosion);
-    drawSprite(ctx, sheet, sprite, x, y, BLOCK_W, BLOCK_H);
-  }
-  drawSprite(ctx, sheet, PADDLE_SPRITE, paddleX, PADDLE_Y, PADDLE_W, PADDLE_H);
-  drawSprite(ctx, sheet, BALL_SPRITE, ball.x, ball.y, BALL_SIZE, BALL_SIZE);
+  for (const block of blocks) drawBlock(painter, block);
+  for (const explosion of explosions) drawExplosion(painter, explosion);
+  drawPaddle(painter, paddleX);
+  drawBall(painter, ball.x, ball.y);
 
-  if (phase === "playing") drawHud(ctx, sheet, scene);
-  if (phase === "idle") drawStartScreen(ctx);
+  if (phase === "playing") drawHud(painter, scene);
+  if (phase === "idle") drawStartScreen(painter);
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 export function BloqueBusterGame({
   ref,
   paused,
+  skin,
   onStats,
   onPhase,
   onGameOver,
@@ -350,6 +584,7 @@ export function BloqueBusterGame({
   const onPhaseRef = useRef(onPhase);
   const onGameOverRef = useRef(onGameOver);
   const pausedRef = useRef(paused);
+  const skinRef = useRef(skin);
   const controlsRef = useRef<GameControls | null>(null);
 
   useEffect(() => {
@@ -357,7 +592,8 @@ export function BloqueBusterGame({
     onPhaseRef.current = onPhase;
     onGameOverRef.current = onGameOver;
     pausedRef.current = paused;
-  }, [onStats, onPhase, onGameOver, paused]);
+    skinRef.current = skin;
+  }, [onStats, onPhase, onGameOver, paused, skin]);
 
   useImperativeHandle(
     ref,
@@ -560,6 +796,19 @@ export function BloqueBusterGame({
       if (served && phase === "playing" && ball.y > H) loseBall();
     };
 
+    // ── Draw ──
+    const tiles = new Map<string, HTMLCanvasElement>();
+    /** Skin of the frame on screen */
+    let drawnSkin: GameSkin | null = null;
+    const draw = () => {
+      if (!sheetReady) return;
+      drawnSkin = skinRef.current;
+      drawScene(
+        { ctx, sheet, palette: PALETTES[drawnSkin], tiles },
+        { phase, blocks, explosions, paddleX, ball, score, lives, level },
+      );
+    };
+
     onPhaseRef.current("idle");
     emitStats();
 
@@ -567,8 +816,10 @@ export function BloqueBusterGame({
     let rafId = 0;
     const loop = (ts: number) => {
       if (pausedRef.current) {
-        // Keep the last frame on screen. Without a previous timestamp the first
-        // dt after resuming is 0, so the ball does not jump.
+        // Keep the last frame on screen, redrawn only if the skin changes.
+        // Without a previous timestamp the first dt after resuming is 0, so the
+        // ball does not jump.
+        if (drawnSkin !== skinRef.current) draw();
         lastTime = null;
         rafId = requestAnimationFrame(loop);
         return;
@@ -585,18 +836,7 @@ export function BloqueBusterGame({
         update(dt);
         emitStats();
       }
-      if (sheetReady) {
-        drawScene(ctx, sheet, {
-          phase,
-          blocks,
-          explosions,
-          paddleX,
-          ball,
-          score,
-          lives,
-          level,
-        });
-      }
+      draw();
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);

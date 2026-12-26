@@ -18,6 +18,7 @@ import {
 import { GameOverModal } from "@/components/game-over-modal";
 import { GAME_REGISTRY } from "@/components/game-registry";
 import { useSession } from "@/components/session-provider";
+import { TouchControls } from "@/components/touch-controls";
 import type { Game } from "@/lib/games";
 
 const MOCK_STATS: PlayStats = { score: 0, lives: 3, level: 1 };
@@ -266,6 +267,15 @@ export function GamePlayer({ game }: { game: Game }) {
           <span>CARGA · 1MB</span>
         </div>
       </div>
+
+      {entry && (
+        <TouchControls
+          touch={entry.touch}
+          controlsRef={controlsRef}
+          phase={phase}
+          over={over}
+        />
+      )}
 
       {over && (
         <GameOverModal

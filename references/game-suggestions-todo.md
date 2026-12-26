@@ -46,3 +46,5 @@
       Envía unidades por tres carriles contra la CPU.
 - [ ] **CIRCUITO CERRADO** (`circuito-cerrado`) · VERSUS · esfuerzo bajo · alternativa · 2026-12-24
       Cierra celdas por turnos contra la CPU.
+- [ ] **RANARIA** (`ranaria`) · ARCADE · esfuerzo medio · game-jam · 2026-12-26
+      Cruza la autopista y el río con una rana mensajera y entrega cartas en los nenúfares.

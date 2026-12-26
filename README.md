@@ -71,6 +71,8 @@ Es el primer juego jugable (`/games/asteroides/play`). Es un port a TypeScript d
 
 Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
 
+Tiene tres skins, que se eligen en el HUD y solo cambian el aspecto: CLÁSICO (por defecto), NEÓN y RETRO. La elección se guarda en el navegador.
+
 | Tecla     | Acción            |
 | --------- | ----------------- |
 | `←` `→`   | Rotar nave        |
@@ -115,6 +117,8 @@ Además de las 7 piezas clásicas sale la «tuerca», un anillo de 3×3. El nive
 
 Es el tercer juego jugable (`/games/bloque-buster/play`). Es un port a TypeScript del Arkanoid en JavaScript de `references/started-games/04-arkanoid/`. El spritesheet es obra de **Petraheim**. Todo el juego está en `components/bloque-buster-game.tsx`, y el spritesheet y los sonidos en `public/games/bloque-buster/`.
 
+Tiene las mismas tres skins que ASTEROIDES (CLÁSICO, NEÓN y RETRO), con la elección compartida entre juegos.
+
 Se empieza con Espacio desde el cartel de inicio. La pelota espera sobre la paleta hasta que se saca, al empezar, tras perder una vida y al cambiar de nivel. Se controla con teclado y ratón de escritorio.
 
 | Entrada          | Acción            |
@@ -128,6 +132,8 @@ Cada bloque vale 10 puntos. Hay 3 vidas y 5 niveles, cada uno con su patrón y l
 ### SERPENTINA
 
 Es el cuarto juego jugable (`/games/serpentina/play`). Es un Snake creado desde cero. Todo el juego está en `components/serpentina-game.tsx`.
+
+Tiene las mismas tres skins que ASTEROIDES (CLÁSICO, NEÓN y RETRO), con la elección compartida entre juegos.
 
 Las frutas en pixel art (`public/games/serpentina/fruits.png`) vienen del Snake de Google, obtenidas de [The Spriters Resource](https://www.spriters-resource.com/browser_games/googlesnakegame/). No consta ninguna licencia: sustitúyelas por arte propio antes de un uso público.
 

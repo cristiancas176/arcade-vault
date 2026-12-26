@@ -12,12 +12,15 @@ export type GameEntry = {
   component: ComponentType<GameProps>;
   /** HUD figures before the first game; they also decide which ones show */
   initialStats: PlayStats;
+  /** The game draws every `GameSkin`, so the player offers the selector */
+  skins?: boolean;
 };
 
 export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
   asteroides: {
     component: AsteroidsGame,
     initialStats: { score: 0, lives: 3, level: 1 },
+    skins: true,
   },
   caida: {
     component: CaidaGame,
@@ -26,9 +29,11 @@ export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
   "bloque-buster": {
     component: BloqueBusterGame,
     initialStats: { score: 0, lives: 3, level: 1 },
+    skins: true,
   },
   serpentina: {
     component: SerpentinaGame,
     initialStats: { score: 0, lives: 3, level: 1 },
+    skins: true,
   },
 };

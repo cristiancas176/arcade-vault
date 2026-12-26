@@ -10,6 +10,7 @@ import type {
   GameControls,
   GamePhase,
   GameProps,
+  GameSkin,
   PlayStats,
 } from "@/components/game-contract";
 
@@ -46,6 +47,90 @@ const DIRECTIONS: Partial<Record<string, Cell>> = {
 };
 
 const START_DIRECTION: Cell = { x: 1, y: 0 };
+
+// ── Skins ────────────────────────────────────────────────────────────────────
+// Visual only: cells, timings and sizes of the board are the same in every skin
+type Palette = {
+  background: string;
+  grid: string;
+  head: string;
+  body: string;
+  eye: string;
+  title: string;
+  dim: string;
+  /** Corner radius of the snake segments */
+  radius: number;
+  squareEyes: boolean;
+  /** Blur of the glow in logical pixels; 0 draws flat */
+  glow: number;
+  /** Glow around the fruit, so that it does not blend with the snake */
+  fruitGlow: string;
+  /** Colours the fruit is repainted with; null keeps the original sprites */
+  fruitColors: readonly string[] | null;
+};
+
+const PALETTES: Record<GameSkin, Palette> = {
+  clasico: {
+    background: "#12121c",
+    grid: "#1f1f2e",
+    head: "#b9f27c",
+    body: "#4caf50",
+    eye: "#12121c",
+    title: "#fff",
+    dim: "rgba(255,255,255,0.65)",
+    radius: 8,
+    squareEyes: false,
+    glow: 0,
+    fruitGlow: "transparent",
+    fruitColors: null,
+  },
+  neon: {
+    background: "#07001a",
+    grid: "#24105c",
+    head: "#ff2bd6",
+    body: "#00f5ff",
+    eye: "#07001a",
+    title: "#00f5ff",
+    dim: "#b9b4ff",
+    radius: 8,
+    squareEyes: false,
+    glow: 12,
+    fruitGlow: "#f5ff00",
+    fruitColors: null,
+  },
+  // Flat colours inspired by the PICO-8 palette. The snake is blue because many
+  // of the fruit and vegetables are green
+  retro: {
+    background: "#000",
+    grid: "#1d2b53",
+    head: "#fff1e8",
+    body: "#29adff",
+    eye: "#000",
+    title: "#ff004d",
+    dim: "#c2c3c7",
+    radius: 0,
+    squareEyes: true,
+    glow: 0,
+    fruitGlow: "transparent",
+    // prettier-ignore
+    fruitColors: [
+      "#fff1e8", "#c2c3c7", "#83769c", "#7e2553", "#ff004d",
+      "#ff6c24", "#ff6e59", "#ffa300", "#ffec27", "#ffccaa",
+      "#c8913f", "#ab5236", "#00e436", "#00b543", "#008751",
+      "#29adff",
+    ],
+  },
+};
+
+/** `shadowBlur` ignores the canvas transform, so it is scaled here */
+function setGlow(
+  ctx: CanvasRenderingContext2D,
+  { glow }: Palette,
+  color: string,
+) {
+  ctx.shadowColor = color;
+  ctx.shadowBlur = glow * (window.devicePixelRatio || 1);
+}
 
 function isTextField(target: EventTarget | null) {
   return (
@@ -87,6 +172,50 @@ const FRUIT_SPRITES: readonly Sprite[] = [
 ];
 
 type Fruit = Cell & { sprite: Sprite };
+
+/** Where the fruit is drawn from: `y` is the top of the row in `image` */
+type Sheet = { image: CanvasImageSource; y: number };
+
+/**
+ * A copy of the pixel art row with every pixel moved to its nearest colour of
+ * `colors`. The alpha is kept. Null if the canvas cannot be read.
+ */
+function repaintSprites(
+  sheet: HTMLImageElement,
+  colors: readonly string[],
+): Sheet | null {
+  const canvas = document.createElement("canvas");
+  canvas.width = sheet.naturalWidth;
+  canvas.height = SPRITE_H;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(sheet, 0, -SPRITE_Y);
+
+  const rgb = colors.map((color) => {
+    const value = parseInt(color.slice(1), 16);
+    return [value >> 16, (value >> 8) & 255, value & 255] as const;
+  });
+  const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const { data } = pixels;
+  for (let i = 0; i < data.length; i += 4) {
+    if (data[i + 3] === 0) continue;
+    let nearest = rgb[0];
+    let best = Infinity;
+    for (const color of rgb) {
+      const distance =
+        (data[i] - color[0]) ** 2 +
+        (data[i + 1] - color[1]) ** 2 +
+        (data[i + 2] - color[2]) ** 2;
+      if (distance < best) {
+        best = distance;
+        nearest = color;
+      }
+    }
+    data.set(nearest, i);
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return { image: canvas, y: 0 };
+}
 
 // ── Snake, board and fruit ───────────────────────────────────────────────────
 /** Head first */
@@ -154,11 +283,12 @@ type Scene = {
   fruit: Fruit | null;
 };
 
-function drawBoard(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle = "#12121c";
+function drawBoard(ctx: CanvasRenderingContext2D, palette: Palette) {
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = palette.background;
   ctx.fillRect(0, 0, W, H);
 
-  ctx.strokeStyle = "#1f1f2e";
+  ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let c = 1; c < COLS; c++) {
@@ -175,8 +305,9 @@ function drawBoard(ctx: CanvasRenderingContext2D) {
 /** Centred on its cell, keeping the proportions and the hard pixel edges */
 function drawFruit(
   ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement,
+  sheet: Sheet,
   { x, y, sprite: [sx, sw] }: Fruit,
+  palette: Palette,
 ) {
   const scale = CELL / Math.max(sw, SPRITE_H);
   const w = sw * scale;
@@ -185,49 +316,68 @@ function drawFruit(
   const dy = y * CELL + (CELL - h) / 2;
 
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(sheet, sx, SPRITE_Y, sw, SPRITE_H, dx, dy, w, h);
+  setGlow(ctx, palette, palette.fruitGlow);
+  ctx.drawImage(sheet.image, sx, sheet.y, sw, SPRITE_H, dx, dy, w, h);
 }
 
 function drawSnake(
   ctx: CanvasRenderingContext2D,
   snake: Cell[],
   direction: Cell,
+  palette: Palette,
 ) {
-  // From the tail, so that the head ends on top
-  for (let i = snake.length - 1; i >= 0; i--) {
-    const { x, y } = snake[i];
-    ctx.fillStyle = i === 0 ? "#b9f27c" : "#4caf50";
-    ctx.beginPath();
-    ctx.roundRect(x * CELL + 2, y * CELL + 2, CELL - 4, CELL - 4, 8);
-    ctx.fill();
-  }
+  const addSegment = ({ x, y }: Cell) =>
+    ctx.roundRect(
+      x * CELL + 2,
+      y * CELL + 2,
+      CELL - 4,
+      CELL - 4,
+      palette.radius,
+    );
+
+  // The body is a single path, so that a long snake costs only one glow
+  setGlow(ctx, palette, palette.body);
+  ctx.fillStyle = palette.body;
+  ctx.beginPath();
+  snake.slice(1).forEach(addSegment);
+  ctx.fill();
+
+  // The head goes last, on top
+  setGlow(ctx, palette, palette.head);
+  ctx.fillStyle = palette.head;
+  ctx.beginPath();
+  addSegment(snake[0]);
+  ctx.fill();
 
   // Two eyes, towards where the head looks
   const cx = snake[0].x * CELL + CELL / 2;
   const cy = snake[0].y * CELL + CELL / 2;
-  ctx.fillStyle = "#12121c";
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = palette.eye;
   for (const side of [-1, 1]) {
+    const ex = cx + direction.x * 8 - direction.y * 8 * side;
+    const ey = cy + direction.y * 8 + direction.x * 8 * side;
+    if (palette.squareEyes) {
+      ctx.fillRect(ex - 4, ey - 4, 8, 8);
+      continue;
+    }
     ctx.beginPath();
-    ctx.arc(
-      cx + direction.x * 8 - direction.y * 8 * side,
-      cy + direction.y * 8 + direction.x * 8 * side,
-      4,
-      0,
-      Math.PI * 2,
-    );
+    ctx.arc(ex, ey, 4, 0, Math.PI * 2);
     ctx.fill();
   }
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D) {
+function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
   // Above the snake, which waits in the middle of the board
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
-  ctx.fillStyle = "#fff";
+  setGlow(ctx, palette, palette.title);
+  ctx.fillStyle = palette.title;
   ctx.font = "bold 46px monospace";
   ctx.fillText("SERPENTINA", W / 2, 170);
   ctx.font = "18px monospace";
-  ctx.fillStyle = "rgba(255,255,255,0.65)";
+  setGlow(ctx, palette, palette.dim);
+  ctx.fillStyle = palette.dim;
   ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 214);
   ctx.font = "14px monospace";
   ctx.fillText("← ↑ ↓ → CAMBIAR DE DIRECCIÓN", W / 2, 400);
@@ -236,19 +386,21 @@ function drawStartScreen(ctx: CanvasRenderingContext2D) {
 /** `sheet` is null until the spritesheet has loaded */
 function drawScene(
   ctx: CanvasRenderingContext2D,
-  sheet: HTMLImageElement | null,
+  sheet: Sheet | null,
   { phase, snake, direction, fruit }: Scene,
+  palette: Palette,
 ) {
-  drawBoard(ctx);
-  if (sheet && fruit) drawFruit(ctx, sheet, fruit);
-  drawSnake(ctx, snake, direction);
-  if (phase === "idle") drawStartScreen(ctx);
+  drawBoard(ctx, palette);
+  if (sheet && fruit) drawFruit(ctx, sheet, fruit, palette);
+  drawSnake(ctx, snake, direction, palette);
+  if (phase === "idle") drawStartScreen(ctx, palette);
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
 export function SerpentinaGame({
   ref,
   paused,
+  skin,
   onStats,
   onPhase,
   onGameOver,
@@ -259,6 +411,7 @@ export function SerpentinaGame({
   const onPhaseRef = useRef(onPhase);
   const onGameOverRef = useRef(onGameOver);
   const pausedRef = useRef(paused);
+  const skinRef = useRef(skin);
   const controlsRef = useRef<GameControls | null>(null);
 
   useEffect(() => {
@@ -266,7 +419,8 @@ export function SerpentinaGame({
     onPhaseRef.current = onPhase;
     onGameOverRef.current = onGameOver;
     pausedRef.current = paused;
-  }, [onStats, onPhase, onGameOver, paused]);
+    skinRef.current = skin;
+  }, [onStats, onPhase, onGameOver, paused, skin]);
 
   useImperativeHandle(
     ref,
@@ -411,6 +565,30 @@ export function SerpentinaGame({
       },
     };
 
+    // ── Draw ──
+    /** Built the first time a skin repaints the fruit, then reused */
+    let repainted: Sheet | null = null;
+    const sheetFor = ({ fruitColors }: Palette): Sheet | null => {
+      if (!sheetReady) return null;
+      const original = { image: sheet, y: SPRITE_Y };
+      if (!fruitColors) return original;
+      repainted ??= repaintSprites(sheet, fruitColors);
+      return repainted ?? original;
+    };
+
+    /** Skin of the frame on screen */
+    let drawnSkin: GameSkin | null = null;
+    const draw = () => {
+      drawnSkin = skinRef.current;
+      const palette = PALETTES[drawnSkin];
+      drawScene(
+        ctx,
+        sheetFor(palette),
+        { phase, snake, direction, fruit },
+        palette,
+      );
+    };
+
     // ── Input ──
     const onKeyDown = (e: KeyboardEvent) => {
       const arrow = DIRECTIONS[e.code];
@@ -437,8 +615,10 @@ export function SerpentinaGame({
     let rafId = 0;
     const loop = (ts: number) => {
       if (pausedRef.current) {
-        // Keep the last frame on screen. Without a previous timestamp the first
-        // dt after resuming is 0, so the snake does not jump.
+        // Keep the last frame on screen, redrawn only if the skin changes.
+        // Without a previous timestamp the first dt after resuming is 0, so the
+        // snake does not jump.
+        if (drawnSkin !== skinRef.current) draw();
         lastTime = null;
         rafId = requestAnimationFrame(loop);
         return;
@@ -456,12 +636,7 @@ export function SerpentinaGame({
           emitStats();
         }
       }
-      drawScene(ctx, sheetReady ? sheet : null, {
-        phase,
-        snake,
-        direction,
-        fruit,
-      });
+      draw();
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);

@@ -551,6 +551,8 @@ export function AsteroidsGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -688,6 +690,16 @@ export function AsteroidsGame({
       }
     };
 
+    // Shared by the keyboard and the `press`/`release` controls
+    const pressKey = (code: string) => {
+      if (phase === "gameover" || pausedRef.current) return;
+      if (!keys[code]) justPressed[code] = true;
+      keys[code] = true;
+    };
+    const releaseKey = (code: string) => {
+      keys[code] = false;
+    };
+
     controlsRef.current = {
       start: () => {
         if (phase === "idle") startGame();
@@ -696,6 +708,8 @@ export function AsteroidsGame({
       end: () => {
         if (phase === "playing") finishGame();
       },
+      press: pressKey,
+      release: releaseKey,
     };
 
     // ── Update ──
@@ -817,13 +831,9 @@ export function AsteroidsGame({
       if (phase === "gameover") return;
       e.preventDefault();
       // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
-      if (!keys[e.code]) justPressed[e.code] = true;
-      keys[e.code] = true;
+      pressKey(e.code);
     };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keys[e.code] = false;
-    };
+    const onKeyUp = (e: KeyboardEvent) => releaseKey(e.code);
     const onBlur = () => {
       keys = {};
       justPressed = {};

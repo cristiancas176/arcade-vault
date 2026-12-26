@@ -15,6 +15,10 @@ export type PlayStats = {
   lines?: number;
 };
 
+/** Keys the games listen to, named as `KeyboardEvent.code` */
+export type GameKey =
+  "ArrowLeft" | "ArrowRight" | "ArrowUp" | "ArrowDown" | "Space";
+
 /** Imperative control, exposed through the `ref` prop */
 export type GameControls = {
   /** idle → playing */
@@ -23,6 +27,10 @@ export type GameControls = {
   restart(): void;
   /** playing → gameover (FIN button) */
   end(): void;
+  /** Same effect as the keydown of that key; `repeat` marks a held one */
+  press(key: GameKey, repeat?: boolean): void;
+  /** Same effect as its keyup */
+  release(key: GameKey): void;
 };
 
 export type GameProps = {

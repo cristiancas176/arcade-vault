@@ -318,6 +318,8 @@ export function CaidaGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -424,34 +426,20 @@ export function CaidaGame({
       lockPiece({ ...current, y });
     };
 
-    controlsRef.current = {
-      start: () => {
-        if (phase === "idle") startGame();
-      },
-      restart: startGame,
-      end: () => {
-        if (phase === "playing") finishGame();
-      },
-    };
-
     // ── Input ──
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (phase === "gameover") return;
-      e.preventDefault();
-      // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
+    // Shared by the keyboard and the `press` control
+    const pressKey = (code: string, repeat = false) => {
+      if (phase === "gameover" || pausedRef.current) return;
       // Holding Space must not drop one piece after another
-      if (e.code === "Space" && e.repeat) return;
+      if (code === "Space" && repeat) return;
 
       if (phase === "idle") {
-        if (e.code === "Space") startGame();
+        if (code === "Space") startGame();
         return;
       }
       if (!piece) return;
 
-      switch (e.code) {
+      switch (code) {
         case "ArrowLeft":
           move(piece, -1, 0);
           break;
@@ -470,6 +458,28 @@ export function CaidaGame({
           break;
       }
       emitStats();
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+      press: pressKey,
+      // Nothing is held: every move happens on the press
+      release: () => {},
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      pressKey(e.code, e.repeat);
     };
     window.addEventListener("keydown", onKeyDown);
 

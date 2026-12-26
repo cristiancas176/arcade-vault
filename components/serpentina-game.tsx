@@ -428,6 +428,8 @@ export function SerpentinaGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -555,6 +557,17 @@ export function SerpentinaGame({
       }
     };
 
+    // Shared by the keyboard and the `press` control
+    const pressKey = (code: string, repeat = false) => {
+      if (phase === "gameover" || pausedRef.current) return;
+      const arrow = DIRECTIONS[code];
+      if (phase === "idle") {
+        if (code === "Space" && !repeat) startGame();
+      } else if (arrow) {
+        turn(arrow);
+      }
+    };
+
     controlsRef.current = {
       start: () => {
         if (phase === "idle") startGame();
@@ -563,6 +576,9 @@ export function SerpentinaGame({
       end: () => {
         if (phase === "playing") finishGame();
       },
+      press: pressKey,
+      // Nothing is held: a turn is queued on the press
+      release: () => {},
     };
 
     // ── Draw ──
@@ -591,19 +607,13 @@ export function SerpentinaGame({
 
     // ── Input ──
     const onKeyDown = (e: KeyboardEvent) => {
-      const arrow = DIRECTIONS[e.code];
-      if ((!arrow && e.code !== "Space") || isTextField(e.target)) return;
+      if (!DIRECTIONS[e.code] && e.code !== "Space") return;
+      if (isTextField(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (phase === "gameover") return;
       e.preventDefault();
       // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
-
-      if (phase === "idle") {
-        if (e.code === "Space" && !e.repeat) startGame();
-      } else if (arrow) {
-        turn(arrow);
-      }
+      pressKey(e.code, e.repeat);
     };
     window.addEventListener("keydown", onKeyDown);
 

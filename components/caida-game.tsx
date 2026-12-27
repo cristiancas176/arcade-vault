@@ -243,7 +243,8 @@ function drawPanel(
   });
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(ctx: CanvasRenderingContext2D, touch: boolean) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#fff";
@@ -251,7 +252,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D) {
   ctx.fillText("CAÍDA", W / 2, H / 2 - 30);
   ctx.font = "16px monospace";
   ctx.fillStyle = "rgba(255,255,255,0.65)";
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 12);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 12);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← → MOVER · ↑ / X GIRAR", W / 2, H / 2 + 52);
   ctx.fillText("↓ BAJAR · ESPACIO SOLTAR", W / 2, H / 2 + 74);
@@ -270,7 +273,11 @@ function drawGameOver(ctx: CanvasRenderingContext2D, score: number) {
   ctx.fillText(`Puntuación: ${score}`, W / 2, H / 2 + 30);
 }
 
-function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
+function drawScene(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  touch: boolean,
+) {
   const { phase, board, piece, score } = scene;
   ctx.fillStyle = "#1a1a25";
   ctx.fillRect(0, 0, W, H);
@@ -285,7 +292,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
   drawPanel(ctx, scene);
 
-  if (phase === "idle") drawStartScreen(ctx);
+  if (phase === "idle") drawStartScreen(ctx, touch);
   if (phase === "gameover") drawGameOver(ctx, score);
 }
 
@@ -335,6 +342,7 @@ export function CaidaGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Game state (lives only inside this effect) ──
     let phase: GamePhase = "idle";
@@ -508,7 +516,8 @@ export function CaidaGame({
           emitStats();
         }
       }
-      drawScene(ctx, { phase, board, piece, next, score, lines, level });
+      const scene = { phase, board, piece, next, score, lines, level };
+      drawScene(ctx, scene, touch);
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);

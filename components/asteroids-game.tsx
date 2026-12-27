@@ -504,7 +504,12 @@ function drawHUD(
   }
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  touch: boolean,
+) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setGlow(ctx, palette, palette.title);
@@ -514,7 +519,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 22);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 22);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR", W / 2, H / 2 + 52);
 }
@@ -568,6 +575,7 @@ export function AsteroidsGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Game state (lives only inside this effect) ──
     let keys: Keys = {};
@@ -822,7 +830,7 @@ export function AsteroidsGame({
       ship?.draw(ctx, palette);
 
       drawHUD(ctx, { score, lives, level }, ship?.tripleShot ?? 0, palette);
-      if (phase === "idle") drawStartScreen(ctx, palette);
+      if (phase === "idle") drawStartScreen(ctx, palette, touch);
     };
 
     // ── Input ──

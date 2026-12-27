@@ -398,6 +398,8 @@ type Painter = {
   palette: Palette;
   /** Neon blocks already drawn, by color */
   tiles: Map<string, HTMLCanvasElement>;
+  /** Touch devices have buttons, so the start screen mentions no keys */
+  touch: boolean;
 };
 
 function drawBlock(
@@ -536,7 +538,7 @@ function drawHud(painter: Painter, { score, lives, level }: Scene) {
   ctx.shadowBlur = 0;
 }
 
-function drawStartScreen({ ctx, palette }: Painter) {
+function drawStartScreen({ ctx, palette, touch }: Painter) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setGlow(ctx, palette, palette.title);
@@ -546,9 +548,16 @@ function drawStartScreen({ ctx, palette }: Painter) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 82);
-  ctx.font = "14px monospace";
-  ctx.fillText("← → / RATÓN MOVER · ESPACIO / CLIC SACAR", W / 2, H / 2 + 112);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 82);
+  if (!touch) {
+    ctx.font = "14px monospace";
+    ctx.fillText(
+      "← → / RATÓN MOVER · ESPACIO / CLIC SACAR",
+      W / 2,
+      H / 2 + 112,
+    );
+  }
   ctx.shadowBlur = 0;
 }
 
@@ -618,6 +627,7 @@ export function BloqueBusterGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Assets ──
     // The game cannot start until the spritesheet is there
@@ -813,7 +823,7 @@ export function BloqueBusterGame({
       if (!sheetReady) return;
       drawnSkin = skinRef.current;
       drawScene(
-        { ctx, sheet, palette: PALETTES[drawnSkin], tiles },
+        { ctx, sheet, palette: PALETTES[drawnSkin], tiles, touch },
         { phase, blocks, explosions, paddleX, ball, score, lives, level },
       );
     };

@@ -367,7 +367,12 @@ function drawSnake(
   }
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  touch: boolean,
+) {
   // Above the snake, which waits in the middle of the board
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -378,7 +383,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 214);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, 214);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← ↑ ↓ → CAMBIAR DE DIRECCIÓN", W / 2, 400);
 }
@@ -389,11 +396,12 @@ function drawScene(
   sheet: Sheet | null,
   { phase, snake, direction, fruit }: Scene,
   palette: Palette,
+  touch: boolean,
 ) {
   drawBoard(ctx, palette);
   if (sheet && fruit) drawFruit(ctx, sheet, fruit, palette);
   drawSnake(ctx, snake, direction, palette);
-  if (phase === "idle") drawStartScreen(ctx, palette);
+  if (phase === "idle") drawStartScreen(ctx, palette, touch);
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -445,6 +453,7 @@ export function SerpentinaGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Assets ──
     // The game cannot start until the spritesheet is there
@@ -602,6 +611,7 @@ export function SerpentinaGame({
         sheetFor(palette),
         { phase, snake, direction, fruit },
         palette,
+        touch,
       );
     };
 

@@ -1,6 +1,6 @@
 # SPEC 11 — Controles táctiles para jugar en el móvil
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 05, SPEC 07, SPEC 08, SPEC 09, SPEC 10
 > **Fecha:** 2026-12-26
 > **Objetivo:** Hacer jugables ASTEROIDES, CAÍDA, BLOQUE BUSTER y SERPENTINA en un móvil en vertical, con botones táctiles bajo la pantalla del juego.

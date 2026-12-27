@@ -504,7 +504,12 @@ function drawHUD(
   }
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  touch: boolean,
+) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setGlow(ctx, palette, palette.title);
@@ -514,7 +519,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 22);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 22);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← → ROTAR · ↑ PROPULSAR · ESPACIO DISPARAR", W / 2, H / 2 + 52);
 }
@@ -551,6 +558,8 @@ export function AsteroidsGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -566,6 +575,7 @@ export function AsteroidsGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Game state (lives only inside this effect) ──
     let keys: Keys = {};
@@ -688,6 +698,16 @@ export function AsteroidsGame({
       }
     };
 
+    // Shared by the keyboard and the `press`/`release` controls
+    const pressKey = (code: string) => {
+      if (phase === "gameover" || pausedRef.current) return;
+      if (!keys[code]) justPressed[code] = true;
+      keys[code] = true;
+    };
+    const releaseKey = (code: string) => {
+      keys[code] = false;
+    };
+
     controlsRef.current = {
       start: () => {
         if (phase === "idle") startGame();
@@ -696,6 +716,8 @@ export function AsteroidsGame({
       end: () => {
         if (phase === "playing") finishGame();
       },
+      press: pressKey,
+      release: releaseKey,
     };
 
     // ── Update ──
@@ -808,7 +830,7 @@ export function AsteroidsGame({
       ship?.draw(ctx, palette);
 
       drawHUD(ctx, { score, lives, level }, ship?.tripleShot ?? 0, palette);
-      if (phase === "idle") drawStartScreen(ctx, palette);
+      if (phase === "idle") drawStartScreen(ctx, palette, touch);
     };
 
     // ── Input ──
@@ -817,13 +839,9 @@ export function AsteroidsGame({
       if (phase === "gameover") return;
       e.preventDefault();
       // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
-      if (!keys[e.code]) justPressed[e.code] = true;
-      keys[e.code] = true;
+      pressKey(e.code);
     };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keys[e.code] = false;
-    };
+    const onKeyUp = (e: KeyboardEvent) => releaseKey(e.code);
     const onBlur = () => {
       keys = {};
       justPressed = {};

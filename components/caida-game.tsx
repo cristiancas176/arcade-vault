@@ -243,7 +243,8 @@ function drawPanel(
   });
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(ctx: CanvasRenderingContext2D, touch: boolean) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#fff";
@@ -251,7 +252,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D) {
   ctx.fillText("CAÍDA", W / 2, H / 2 - 30);
   ctx.font = "16px monospace";
   ctx.fillStyle = "rgba(255,255,255,0.65)";
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 12);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 12);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← → MOVER · ↑ / X GIRAR", W / 2, H / 2 + 52);
   ctx.fillText("↓ BAJAR · ESPACIO SOLTAR", W / 2, H / 2 + 74);
@@ -270,7 +273,11 @@ function drawGameOver(ctx: CanvasRenderingContext2D, score: number) {
   ctx.fillText(`Puntuación: ${score}`, W / 2, H / 2 + 30);
 }
 
-function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
+function drawScene(
+  ctx: CanvasRenderingContext2D,
+  scene: Scene,
+  touch: boolean,
+) {
   const { phase, board, piece, score } = scene;
   ctx.fillStyle = "#1a1a25";
   ctx.fillRect(0, 0, W, H);
@@ -285,7 +292,7 @@ function drawScene(ctx: CanvasRenderingContext2D, scene: Scene) {
   }
   drawPanel(ctx, scene);
 
-  if (phase === "idle") drawStartScreen(ctx);
+  if (phase === "idle") drawStartScreen(ctx, touch);
   if (phase === "gameover") drawGameOver(ctx, score);
 }
 
@@ -318,6 +325,8 @@ export function CaidaGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -333,6 +342,7 @@ export function CaidaGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Game state (lives only inside this effect) ──
     let phase: GamePhase = "idle";
@@ -424,34 +434,20 @@ export function CaidaGame({
       lockPiece({ ...current, y });
     };
 
-    controlsRef.current = {
-      start: () => {
-        if (phase === "idle") startGame();
-      },
-      restart: startGame,
-      end: () => {
-        if (phase === "playing") finishGame();
-      },
-    };
-
     // ── Input ──
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      if (phase === "gameover") return;
-      e.preventDefault();
-      // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
+    // Shared by the keyboard and the `press` control
+    const pressKey = (code: string, repeat = false) => {
+      if (phase === "gameover" || pausedRef.current) return;
       // Holding Space must not drop one piece after another
-      if (e.code === "Space" && e.repeat) return;
+      if (code === "Space" && repeat) return;
 
       if (phase === "idle") {
-        if (e.code === "Space") startGame();
+        if (code === "Space") startGame();
         return;
       }
       if (!piece) return;
 
-      switch (e.code) {
+      switch (code) {
         case "ArrowLeft":
           move(piece, -1, 0);
           break;
@@ -470,6 +466,28 @@ export function CaidaGame({
           break;
       }
       emitStats();
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+      press: pressKey,
+      // Nothing is held: every move happens on the press
+      release: () => {},
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      pressKey(e.code, e.repeat);
     };
     window.addEventListener("keydown", onKeyDown);
 
@@ -498,7 +516,8 @@ export function CaidaGame({
           emitStats();
         }
       }
-      drawScene(ctx, { phase, board, piece, next, score, lines, level });
+      const scene = { phase, board, piece, next, score, lines, level };
+      drawScene(ctx, scene, touch);
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);

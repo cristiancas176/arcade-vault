@@ -398,6 +398,8 @@ type Painter = {
   palette: Palette;
   /** Neon blocks already drawn, by color */
   tiles: Map<string, HTMLCanvasElement>;
+  /** Touch devices have buttons, so the start screen mentions no keys */
+  touch: boolean;
 };
 
 function drawBlock(
@@ -536,7 +538,7 @@ function drawHud(painter: Painter, { score, lives, level }: Scene) {
   ctx.shadowBlur = 0;
 }
 
-function drawStartScreen({ ctx, palette }: Painter) {
+function drawStartScreen({ ctx, palette, touch }: Painter) {
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
   setGlow(ctx, palette, palette.title);
@@ -546,9 +548,16 @@ function drawStartScreen({ ctx, palette }: Painter) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, H / 2 + 82);
-  ctx.font = "14px monospace";
-  ctx.fillText("← → / RATÓN MOVER · ESPACIO / CLIC SACAR", W / 2, H / 2 + 112);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, H / 2 + 82);
+  if (!touch) {
+    ctx.font = "14px monospace";
+    ctx.fillText(
+      "← → / RATÓN MOVER · ESPACIO / CLIC SACAR",
+      W / 2,
+      H / 2 + 112,
+    );
+  }
   ctx.shadowBlur = 0;
 }
 
@@ -601,6 +610,8 @@ export function BloqueBusterGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -616,6 +627,7 @@ export function BloqueBusterGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Assets ──
     // The game cannot start until the spritesheet is there
@@ -706,6 +718,23 @@ export function BloqueBusterGame({
       emitStats();
     };
 
+    // ── Input ──
+    // Shared by the keyboard and the `press`/`release` controls
+    const pressKey = (code: string, repeat = false) => {
+      if (phase === "gameover" || pausedRef.current) return;
+      if (code !== "Space") {
+        keys[code] = true;
+        return;
+      }
+      // Holding the Space that started the game must not serve the ball
+      if (repeat) return;
+      if (phase === "idle") startGame();
+      else serve();
+    };
+    const releaseKey = (code: string) => {
+      keys[code] = false;
+    };
+
     controlsRef.current = {
       start: () => {
         if (phase === "idle") startGame();
@@ -714,29 +743,19 @@ export function BloqueBusterGame({
       end: () => {
         if (phase === "playing") finishGame();
       },
+      press: pressKey,
+      release: releaseKey,
     };
 
-    // ── Input ──
     const onKeyDown = (e: KeyboardEvent) => {
       if (!GAME_KEYS.has(e.code) || isTextField(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (phase === "gameover") return;
       e.preventDefault();
       // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
-
-      if (e.code !== "Space") {
-        keys[e.code] = true;
-        return;
-      }
-      // Holding the Space that started the game must not serve the ball
-      if (e.repeat) return;
-      if (phase === "idle") startGame();
-      else serve();
+      pressKey(e.code, e.repeat);
     };
-    const onKeyUp = (e: KeyboardEvent) => {
-      keys[e.code] = false;
-    };
+    const onKeyUp = (e: KeyboardEvent) => releaseKey(e.code);
 
     const onMouseMove = (e: MouseEvent) => {
       if (phase !== "playing" || pausedRef.current) return;
@@ -804,7 +823,7 @@ export function BloqueBusterGame({
       if (!sheetReady) return;
       drawnSkin = skinRef.current;
       drawScene(
-        { ctx, sheet, palette: PALETTES[drawnSkin], tiles },
+        { ctx, sheet, palette: PALETTES[drawnSkin], tiles, touch },
         { phase, blocks, explosions, paddleX, ball, score, lives, level },
       );
     };

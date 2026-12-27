@@ -65,11 +65,22 @@ El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (c
 
 ## Juegos
 
+### Controles táctiles
+
+En móviles y tabletas (puntero táctil) los cuatro juegos muestran sus botones bajo la pantalla; en un PC, también en un portátil táctil con ratón o panel táctil, no aparecen. Se puede mantener pulsado y pulsar varios botones a la vez, y la partida se empieza con el botón de acción. Están pensados para el móvil en vertical (desde 375×667).
+
+| Juego         | Direcciones                       | Acciones     |
+| ------------- | --------------------------------- | ------------ |
+| ASTEROIDES    | `◀` `▲` `▶`                       | DISPARO      |
+| CAÍDA         | `◀` `▼` `▶` (repiten al mantener) | GIRAR y CAER |
+| BLOQUE BUSTER | `◀` `▶`                           | SACAR        |
+| SERPENTINA    | Cruceta `▲` `▼` `◀` `▶`           | EMPEZAR      |
+
 ### ASTEROIDES
 
 Es el primer juego jugable (`/games/asteroides/play`). Es un port a TypeScript del clon de Asteroids de [Klerith/claude-asteroids](https://klerith.github.io/claude-asteroids/), cuya copia de partida está en `references/started-games/02-asteroids/`. Todo el juego está en `components/asteroids-game.tsx`.
 
-Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
+Se empieza con Espacio desde el cartel de inicio. Se controla con teclado o con los botones táctiles.
 
 Tiene tres skins, que se eligen en el HUD y solo cambian el aspecto: CLÁSICO (por defecto), NEÓN y RETRO. La elección se guarda en el navegador.
 
@@ -92,7 +103,7 @@ Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos lo
 
 Es el segundo juego jugable (`/games/caida/play`). Es un port a TypeScript del Tetris en JavaScript de `references/started-games/03-tetris/`. Todo el juego está en `components/caida-game.tsx`.
 
-Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
+Se empieza con Espacio desde el cartel de inicio. Se controla con teclado o con los botones táctiles.
 
 | Tecla     | Acción            |
 | --------- | ----------------- |
@@ -119,7 +130,7 @@ Es el tercer juego jugable (`/games/bloque-buster/play`). Es un port a TypeScrip
 
 Tiene las mismas tres skins que ASTEROIDES (CLÁSICO, NEÓN y RETRO), con la elección compartida entre juegos.
 
-Se empieza con Espacio desde el cartel de inicio. La pelota espera sobre la paleta hasta que se saca, al empezar, tras perder una vida y al cambiar de nivel. Se controla con teclado y ratón de escritorio.
+Se empieza con Espacio desde el cartel de inicio. La pelota espera sobre la paleta hasta que se saca, al empezar, tras perder una vida y al cambiar de nivel. Se controla con teclado y ratón, o con los botones táctiles.
 
 | Entrada          | Acción            |
 | ---------------- | ----------------- |
@@ -137,7 +148,7 @@ Tiene las mismas tres skins que ASTEROIDES (CLÁSICO, NEÓN y RETRO), con la ele
 
 Las frutas en pixel art (`public/games/serpentina/fruits.png`) vienen del Snake de Google, obtenidas de [The Spriters Resource](https://www.spriters-resource.com/browser_games/googlesnakegame/). No consta ninguna licencia: sustitúyelas por arte propio antes de un uso público.
 
-Se empieza con Espacio desde el cartel de inicio. Solo se controla con teclado de escritorio.
+Se empieza con Espacio desde el cartel de inicio. Se controla con teclado o con los botones táctiles.
 
 | Tecla           | Acción               |
 | --------------- | -------------------- |

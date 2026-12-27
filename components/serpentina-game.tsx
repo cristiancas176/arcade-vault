@@ -367,7 +367,12 @@ function drawSnake(
   }
 }
 
-function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
+/** `touch` devices have buttons, so the keys are not mentioned */
+function drawStartScreen(
+  ctx: CanvasRenderingContext2D,
+  palette: Palette,
+  touch: boolean,
+) {
   // Above the snake, which waits in the middle of the board
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -378,7 +383,9 @@ function drawStartScreen(ctx: CanvasRenderingContext2D, palette: Palette) {
   ctx.font = "18px monospace";
   setGlow(ctx, palette, palette.dim);
   ctx.fillStyle = palette.dim;
-  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 214);
+  const prompt = touch ? "EL BOTÓN" : "ESPACIO";
+  ctx.fillText(`PULSA ${prompt} PARA EMPEZAR`, W / 2, 214);
+  if (touch) return;
   ctx.font = "14px monospace";
   ctx.fillText("← ↑ ↓ → CAMBIAR DE DIRECCIÓN", W / 2, 400);
 }
@@ -389,11 +396,12 @@ function drawScene(
   sheet: Sheet | null,
   { phase, snake, direction, fruit }: Scene,
   palette: Palette,
+  touch: boolean,
 ) {
   drawBoard(ctx, palette);
   if (sheet && fruit) drawFruit(ctx, sheet, fruit, palette);
   drawSnake(ctx, snake, direction, palette);
-  if (phase === "idle") drawStartScreen(ctx, palette);
+  if (phase === "idle") drawStartScreen(ctx, palette, touch);
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
@@ -428,6 +436,8 @@ export function SerpentinaGame({
       start: () => controlsRef.current?.start(),
       restart: () => controlsRef.current?.restart(),
       end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
     }),
     [],
   );
@@ -443,6 +453,7 @@ export function SerpentinaGame({
     canvas.width = W * dpr;
     canvas.height = H * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const touch = window.matchMedia("(pointer: coarse)").matches;
 
     // ── Assets ──
     // The game cannot start until the spritesheet is there
@@ -555,6 +566,17 @@ export function SerpentinaGame({
       }
     };
 
+    // Shared by the keyboard and the `press` control
+    const pressKey = (code: string, repeat = false) => {
+      if (phase === "gameover" || pausedRef.current) return;
+      const arrow = DIRECTIONS[code];
+      if (phase === "idle") {
+        if (code === "Space" && !repeat) startGame();
+      } else if (arrow) {
+        turn(arrow);
+      }
+    };
+
     controlsRef.current = {
       start: () => {
         if (phase === "idle") startGame();
@@ -563,6 +585,9 @@ export function SerpentinaGame({
       end: () => {
         if (phase === "playing") finishGame();
       },
+      press: pressKey,
+      // Nothing is held: a turn is queued on the press
+      release: () => {},
     };
 
     // ── Draw ──
@@ -586,24 +611,19 @@ export function SerpentinaGame({
         sheetFor(palette),
         { phase, snake, direction, fruit },
         palette,
+        touch,
       );
     };
 
     // ── Input ──
     const onKeyDown = (e: KeyboardEvent) => {
-      const arrow = DIRECTIONS[e.code];
-      if ((!arrow && e.code !== "Space") || isTextField(e.target)) return;
+      if (!DIRECTIONS[e.code] && e.code !== "Space") return;
+      if (isTextField(e.target)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (phase === "gameover") return;
       e.preventDefault();
       // While paused the keys are ignored (the page still must not scroll)
-      if (pausedRef.current) return;
-
-      if (phase === "idle") {
-        if (e.code === "Space" && !e.repeat) startGame();
-      } else if (arrow) {
-        turn(arrow);
-      }
+      pressKey(e.code, e.repeat);
     };
     window.addEventListener("keydown", onKeyDown);
 

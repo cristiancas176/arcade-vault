@@ -4,6 +4,15 @@
 // letters on four lily pads. Everything is drawn with the canvas, with no
 // images. Nothing here is global state: the helpers receive what they need.
 
+import { useEffect, useImperativeHandle, useRef } from "react";
+
+import type {
+  GameControls,
+  GamePhase,
+  GameProps,
+  PlayStats,
+} from "@/components/game-contract";
+
 // ── Board ────────────────────────────────────────────────────────────────────
 const W = 800;
 const H = 600;
@@ -15,6 +24,8 @@ const GOAL_ROW = 1;
 const ISLAND_ROW = 6;
 /** Rows 7 to 10 are the highway */
 const START_ROW = 11;
+/** Centre of column 8, where Tila appears */
+const START_X = 425;
 
 const LILY_X = [100, 300, 500, 700] as const;
 /** Farthest the centre of Tila can land from the centre of a lily pad */
@@ -24,6 +35,23 @@ const LILY_REACH = 30;
 const TILA_SIZE = 30;
 const VEHICLE_H = 38;
 const PLATFORM_H = 36;
+
+const START_LIVES = 3;
+/** Seconds of each attempt */
+const ATTEMPT_TIME = 30;
+const ROW_POINTS = 10;
+const DELIVERY_POINTS = 100;
+const SECOND_POINTS = 10;
+const LEVEL_POINTS = 500;
+/** Highest score the `scores` table accepts */
+const MAX_SCORE = 10_000_000;
+
+/** Seconds */
+const JUMP_TIME = 0.12;
+const DEATH_TIME = 1;
+const DELIVERY_TIME = 0.6;
+/** Longest step of the loop */
+const MAX_DT = 0.05;
 
 // ── Lanes ────────────────────────────────────────────────────────────────────
 /** Length of the circuit of every lane */
@@ -90,6 +118,10 @@ const COLORS = {
   letter: "#fff6e0",
   eye: "#fff",
   pupil: "#08141a",
+  crash: "#ff4d6d",
+  splash: "#bfe9ff",
+  veil: "rgba(5,5,16,0.82)",
+  title: "#1fd1c1",
 } as const;
 
 /** Neon outline of each vehicle */
@@ -435,4 +467,439 @@ function drawTimeBar(ctx: CanvasRenderingContext2D, fraction: number) {
   if (left === 0) return;
   const color = left > 0.25 ? COLORS.time : COLORS.timeLow;
   fillRound(ctx, color, x, rowY(0) - 9, width * left, 18, 9);
+}
+
+/** What is left where Tila lost a life */
+type Mark = { kind: "crash" | "splash"; x: number; y: number };
+
+function drawMark(ctx: CanvasRenderingContext2D, { kind, x, y }: Mark) {
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = COLORS[kind];
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  if (kind === "crash") {
+    // A burst of eight rays
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      const inner = 7;
+      const outer = i % 2 ? 16 : 23;
+      ctx.moveTo(x + Math.cos(angle) * inner, y + Math.sin(angle) * inner);
+      ctx.lineTo(x + Math.cos(angle) * outer, y + Math.sin(angle) * outer);
+    }
+  } else {
+    // Two rings on the water
+    for (const radius of [10, 21]) {
+      ctx.moveTo(x + radius, y);
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+    }
+  }
+  ctx.stroke();
+}
+
+function drawStartScreen(ctx: CanvasRenderingContext2D) {
+  ctx.shadowBlur = 0;
+  fillRound(ctx, COLORS.veil, 150, 120, W - 300, 160, 14);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = COLORS.title;
+  ctx.font = "bold 46px monospace";
+  ctx.fillText("RANARIA", W / 2, 178);
+  ctx.fillStyle = COLORS.label;
+  ctx.font = "18px monospace";
+  ctx.fillText("PULSA ESPACIO PARA EMPEZAR", W / 2, 236);
+}
+
+type Scene = {
+  phase: GamePhase;
+  /** Seconds of game, which move the lanes */
+  t: number;
+  multiplier: number;
+  delivered: readonly boolean[];
+  /** Null while Tila is out of the board */
+  tila: { x: number; y: number; facing: Facing } | null;
+  mark: Mark | null;
+  timeLeft: number;
+};
+
+function drawScene(
+  ctx: CanvasRenderingContext2D,
+  { phase, t, multiplier, delivered, tila, mark, timeLeft }: Scene,
+) {
+  drawBoard(ctx, delivered);
+  for (const lane of PLATFORM_LANES) {
+    for (let i = 0; i < lane.count; i++) {
+      drawPlatform(ctx, lane, objectLeft(lane, i, t, multiplier));
+    }
+  }
+  for (const lane of VEHICLE_LANES) {
+    for (let i = 0; i < lane.count; i++) {
+      drawVehicle(ctx, lane, objectLeft(lane, i, t, multiplier));
+    }
+  }
+  if (tila) drawTila(ctx, tila.x, tila.y, tila.facing);
+  if (mark) drawMark(ctx, mark);
+  drawTimeBar(ctx, timeLeft / ATTEMPT_TIME);
+  if (phase === "idle") drawStartScreen(ctx);
+}
+
+// ── Input ────────────────────────────────────────────────────────────────────
+/** One cell step of each arrow */
+type Jump = { dx: number; dy: number; facing: Facing };
+
+const JUMPS: Partial<Record<string, Jump>> = {
+  ArrowUp: { dx: 0, dy: -1, facing: "up" },
+  ArrowDown: { dx: 0, dy: 1, facing: "down" },
+  ArrowLeft: { dx: -1, dy: 0, facing: "left" },
+  ArrowRight: { dx: 1, dy: 0, facing: "right" },
+};
+
+/** Centre of the column nearest to `x` */
+const snapToColumn = (x: number) =>
+  Math.max(0, Math.min(W / CELL - 1, Math.floor(x / CELL))) * CELL + CELL / 2;
+
+function isTextField(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement && target.matches("input, textarea, select")
+  );
+}
+
+// ── Component ────────────────────────────────────────────────────────────────
+export function RanariaGame({
+  ref,
+  paused,
+  onStats,
+  onPhase,
+  onGameOver,
+}: GameProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  // The effect below reads the props through refs, so the loop never restarts
+  const onStatsRef = useRef(onStats);
+  const onPhaseRef = useRef(onPhase);
+  const onGameOverRef = useRef(onGameOver);
+  const pausedRef = useRef(paused);
+  const controlsRef = useRef<GameControls | null>(null);
+
+  useEffect(() => {
+    onStatsRef.current = onStats;
+    onPhaseRef.current = onPhase;
+    onGameOverRef.current = onGameOver;
+    pausedRef.current = paused;
+  }, [onStats, onPhase, onGameOver, paused]);
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      start: () => controlsRef.current?.start(),
+      restart: () => controlsRef.current?.restart(),
+      end: () => controlsRef.current?.end(),
+      press: (key, repeat) => controlsRef.current?.press(key, repeat),
+      release: (key) => controlsRef.current?.release(key),
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Internal resolution scaled by devicePixelRatio, drawing in 800×600
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // ── Game state (lives only inside this effect) ──
+    let phase: GamePhase = "idle";
+    let score = 0;
+    let lives = START_LIVES;
+    let level = 1;
+    let t = 0;
+    let delivered = LILY_X.map(() => false);
+    let timeLeft = ATTEMPT_TIME;
+    let lastStats: PlayStats | null = null;
+
+    // Tila. `row` is the one she stands on, or the one she jumps from
+    let x = START_X;
+    let y = rowY(START_ROW);
+    let row = START_ROW;
+    let facing: Facing = "up";
+    /** Highest row reached in this attempt */
+    let bestRow = START_ROW;
+    let jump: {
+      fromX: number;
+      fromY: number;
+      toX: number;
+      toRow: number;
+      elapsed: number;
+    } | null = null;
+    let queued: Jump | null = null;
+    /** Platform that carries her */
+    let riding: Lane<PlatformKind> | null = null;
+    /** Seconds until she reappears; 0 while she is in play */
+    let wait = 0;
+    let mark: Mark | null = null;
+
+    const emitStats = () => {
+      if (
+        lastStats &&
+        lastStats.score === score &&
+        lastStats.lives === lives &&
+        lastStats.level === level
+      )
+        return;
+      lastStats = { score, lives, level };
+      onStatsRef.current(lastStats);
+    };
+
+    const setPhase = (value: GamePhase) => {
+      phase = value;
+      onPhaseRef.current(value);
+    };
+
+    const addPoints = (points: number) => {
+      score = Math.min(MAX_SCORE, score + points);
+    };
+
+    const finishGame = () => {
+      setPhase("gameover");
+      emitStats();
+      onGameOverRef.current(score);
+    };
+
+    /** A new attempt from the sidewalk */
+    const respawn = () => {
+      x = START_X;
+      y = rowY(START_ROW);
+      row = START_ROW;
+      bestRow = START_ROW;
+      facing = "up";
+      jump = null;
+      queued = null;
+      riding = null;
+      wait = 0;
+      mark = null;
+      timeLeft = ATTEMPT_TIME;
+    };
+
+    const startGame = () => {
+      score = 0;
+      lives = START_LIVES;
+      level = 1;
+      t = 0;
+      delivered = LILY_X.map(() => false);
+      respawn();
+      setPhase("playing");
+      emitStats();
+    };
+
+    const loseLife = (kind: Mark["kind"]) => {
+      lives -= 1;
+      // She may have left the canvas on a platform: the mark stays visible
+      mark = { kind, x: Math.max(24, Math.min(W - 24, x)), y };
+      wait = DEATH_TIME;
+      jump = null;
+      queued = null;
+      riding = null;
+      if (lives === 0) finishGame();
+    };
+
+    const deliver = (pad: number) => {
+      delivered[pad] = true;
+      addPoints(DELIVERY_POINTS + SECOND_POINTS * Math.floor(timeLeft));
+      if (delivered.every(Boolean)) addPoints(LEVEL_POINTS);
+      wait = DELIVERY_TIME;
+      queued = null;
+    };
+
+    /** Back in play after losing a life or delivering a letter */
+    const endWait = () => {
+      // The full pads stay on screen until Tila reappears
+      if (delivered.every(Boolean)) {
+        delivered = LILY_X.map(() => false);
+        level += 1;
+      }
+      respawn();
+    };
+
+    /** What the row Tila has just landed on does to her */
+    const land = () => {
+      if (row === GOAL_ROW) {
+        const pad = findLilyPad(x);
+        if (pad === null || delivered[pad]) loseLife("splash");
+        else deliver(pad);
+        return;
+      }
+      if (row > GOAL_ROW && row < ISLAND_ROW) {
+        const platform = findPlatform(x, row, t, levelMultiplier(level));
+        if (!platform) {
+          loseLife("splash");
+          return;
+        }
+        riding = platform.lane;
+      }
+      if (row < bestRow) {
+        bestRow = row;
+        addPoints(ROW_POINTS);
+      }
+    };
+
+    const startJump = ({ dx, dy, facing: towards }: Jump) => {
+      const targetX = x + dx * CELL;
+      const toRow = row + dy;
+      if (targetX < 0 || targetX > W || toRow > START_ROW) return;
+      facing = towards;
+      riding = null;
+      jump = {
+        fromX: x,
+        fromY: y,
+        // Outside the river she lands on the centre of a column
+        toX: toRow >= ISLAND_ROW ? snapToColumn(targetX) : targetX,
+        toRow,
+        elapsed: 0,
+      };
+    };
+
+    const update = (dt: number) => {
+      t += dt;
+      if (wait > 0) {
+        wait -= dt;
+        if (wait <= 0) endWait();
+        return;
+      }
+
+      const multiplier = levelMultiplier(level);
+      let landed = false;
+      if (jump) {
+        jump.elapsed += dt;
+        const progress = Math.min(1, jump.elapsed / JUMP_TIME);
+        x = jump.fromX + (jump.toX - jump.fromX) * progress;
+        y = jump.fromY + (rowY(jump.toRow) - jump.fromY) * progress;
+        if (progress === 1) {
+          row = jump.toRow;
+          jump = null;
+          landed = true;
+        }
+      } else if (riding) {
+        x += riding.direction * riding.speed * multiplier * dt;
+      }
+
+      if (hitsVehicle(x, y, t, multiplier)) {
+        loseLife("crash");
+        return;
+      }
+      if (riding && (x < 0 || x > W)) {
+        loseLife("splash");
+        return;
+      }
+      if (landed) {
+        land();
+        // Delivered or drowned: the attempt is over
+        if (wait > 0) return;
+      }
+
+      timeLeft = Math.max(0, timeLeft - dt);
+      if (timeLeft === 0) {
+        loseLife(row > GOAL_ROW && row < ISLAND_ROW ? "splash" : "crash");
+        return;
+      }
+      if (landed && queued) {
+        const next = queued;
+        queued = null;
+        startJump(next);
+      }
+    };
+
+    // Shared by the keyboard and the `press` control
+    const pressKey = (code: string, repeat = false) => {
+      // Holding a key does not repeat: it would throw Tila into the water
+      if (repeat || phase === "gameover" || pausedRef.current) return;
+      if (phase === "idle") {
+        if (code === "Space") startGame();
+        return;
+      }
+      const next = JUMPS[code];
+      if (!next || wait > 0) return;
+      if (jump) queued = next;
+      else startJump(next);
+    };
+
+    controlsRef.current = {
+      start: () => {
+        if (phase === "idle") startGame();
+      },
+      restart: startGame,
+      end: () => {
+        if (phase === "playing") finishGame();
+      },
+      press: pressKey,
+      // Nothing is held: a jump is made on the press
+      release: () => {},
+    };
+
+    const draw = () => {
+      const onBoard = wait <= 0 && !mark;
+      drawScene(ctx, {
+        phase,
+        t,
+        multiplier: levelMultiplier(level),
+        delivered,
+        tila: onBoard ? { x, y, facing } : null,
+        mark,
+        timeLeft,
+      });
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!JUMPS[e.code] && e.code !== "Space") return;
+      if (isTextField(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (phase === "gameover") return;
+      e.preventDefault();
+      // While paused the keys are ignored (the page still must not scroll)
+      pressKey(e.code, e.repeat);
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    // ── Loop ──
+    onPhaseRef.current("idle");
+    emitStats();
+
+    let lastTime: number | null = null;
+    let rafId = 0;
+    const loop = (ts: number) => {
+      rafId = requestAnimationFrame(loop);
+      if (pausedRef.current) {
+        // The last frame stays on screen. Without a previous timestamp the
+        // first dt after resuming is 0, so nothing jumps ahead.
+        lastTime = null;
+        return;
+      }
+      const dt =
+        lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, MAX_DT);
+      lastTime = ts;
+
+      if (phase === "playing") {
+        update(dt);
+        emitStats();
+      }
+      draw();
+    };
+    rafId = requestAnimationFrame(loop);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener("keydown", onKeyDown);
+      controlsRef.current = null;
+    };
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="absolute inset-0 h-full w-full bg-black object-contain"
+      aria-label="RANARIA"
+    />
+  );
 }

@@ -1,6 +1,6 @@
 # SPEC JAM RANARIA 01 — RANARIA: quinto juego jugable, cruzar la autopista y el río
 
-> **Estado:** Borrador
+> **Estado:** Aprobado
 > **Depende de:** SPEC 05, SPEC 06, SPEC 07
 > **Fecha:** 2026-12-26
 > **Objetivo:** Hacer jugable RANARIA (`/games/ranaria/play`) con su leaderboard, como un juego original de cruzar carretera y río creado desde cero.

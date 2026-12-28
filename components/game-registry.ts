@@ -6,6 +6,7 @@ import { AsteroidsGame } from "@/components/asteroids-game";
 import { BloqueBusterGame } from "@/components/bloque-buster-game";
 import { CaidaGame } from "@/components/caida-game";
 import type { GameKey, GameProps, PlayStats } from "@/components/game-contract";
+import { RanariaGame } from "@/components/ranaria-game";
 import { SerpentinaGame } from "@/components/serpentina-game";
 
 export type TouchButton = {
@@ -78,5 +79,11 @@ export const GAME_REGISTRY: Partial<Record<string, GameEntry>> = {
       directions: [UP, DOWN, LEFT, RIGHT],
       actions: [{ key: "Space", label: "EMPEZAR", startOnly: true }],
     },
+  },
+  ranaria: {
+    component: RanariaGame,
+    initialStats: { score: 0, lives: 3, level: 1 },
+    // Touch controls are out of the scope of its first spec
+    touch: { directions: [], actions: [] },
   },
 };

@@ -43,6 +43,7 @@ Los cambios de la base están en `supabase/migrations/` y se aplican en orden, p
 | `20261222235317_caida_playable.sql`         | Activa CAÍDA como juego jugable                         |
 | `20261223013444_bloque_buster_playable.sql` | Activa BLOQUE BUSTER como juego jugable                 |
 | `20261223152747_serpentina_playable.sql`    | Activa SERPENTINA y cambia su descripción larga         |
+| `20261228161700_ranaria_playable.sql`       | Activa RANARIA como juego jugable                       |
 
 Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
 
@@ -67,7 +68,7 @@ El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (c
 
 ### Controles táctiles
 
-En móviles y tabletas (puntero táctil) los cuatro juegos muestran sus botones bajo la pantalla; en un PC, también en un portátil táctil con ratón o panel táctil, no aparecen. Se puede mantener pulsado y pulsar varios botones a la vez, y la partida se empieza con el botón de acción. Están pensados para el móvil en vertical (desde 375×667).
+En móviles y tabletas (puntero táctil) ASTEROIDES, CAÍDA, BLOQUE BUSTER y SERPENTINA muestran sus botones bajo la pantalla (RANARIA todavía no tiene); en un PC, también en un portátil táctil con ratón o panel táctil, no aparecen. Se puede mantener pulsado y pulsar varios botones a la vez, y la partida se empieza con el botón de acción. Están pensados para el móvil en vertical (desde 375×667).
 
 | Juego         | Direcciones                       | Acciones     |
 | ------------- | --------------------------------- | ------------ |
@@ -156,6 +157,25 @@ Se empieza con Espacio desde el cartel de inicio. Se controla con teclado o con 
 | `P`             | Pausar y reanudar    |
 
 Cada fruta vale 10 puntos y alarga la serpiente una celda. El nivel sube cada 5 frutas y la serpiente va más rápido, desde 8 hasta 18 celdas por segundo. Hay 3 vidas: se pierde una al chocar con un borde o con el cuerpo, y la serpiente reaparece en el centro y espera una flecha, conservando la puntuación y el nivel. La partida termina al perder las 3 vidas, al llenar el tablero o al pulsar FIN. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
+
+### RANARIA
+
+Es el quinto juego jugable (`/games/ranaria/play`). Es un juego original de cruzar una carretera y un río: el personaje, el arte, los carriles y los niveles son propios. Tila, una rana mensajera, reparte cartas en cuatro nenúfares. Todo el juego está en `components/ranaria-game.tsx`, dibujado con el canvas y sin imágenes.
+
+Se empieza con Espacio desde el cartel de inicio. Por ahora solo se controla con teclado: no tiene botones táctiles ni sonido.
+
+| Tecla           | Acción             |
+| --------------- | ------------------ |
+| `←` `↑` `↓` `→` | Saltar una casilla |
+| `P`             | Pausar y reanudar  |
+
+| Acción                    | Puntos                                |
+| ------------------------- | ------------------------------------- |
+| Avanzar a una fila nueva  | 10                                    |
+| Entregar en un nenúfar    | 100 + 10 × segundos enteros restantes |
+| Completar los 4 nenúfares | 500                                   |
+
+Hay 3 vidas y 30 segundos por intento. Se pierde una vida al ser atropellada, caer al agua, salir de la pantalla sobre una plataforma, fallar un nenúfar o quedarse sin tiempo. Cada nivel completado acelera los carriles, hasta el doble. La partida termina al perder las 3 vidas o al pulsar FIN. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
 
 La sesión todavía es simulada: se pierde al recargar y la base no la comprueba, así que cualquiera con la clave publicable puede insertar puntuaciones.
 

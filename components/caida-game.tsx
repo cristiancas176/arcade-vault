@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
 // Port of references/started-games/03-tetris/game.js. Nothing here is global
 // state: the helpers receive the board or piece they need and return new values.
 
@@ -297,7 +297,7 @@ function drawScene(
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function CaidaGame({
+export const CaidaGame = memo(function CaidaGame({
   ref,
   paused,
   onStats,
@@ -496,6 +496,7 @@ export function CaidaGame({
     emitStats();
 
     let lastTime: number | null = null;
+    let drawnPhase: GamePhase | null = null;
     let rafId = 0;
     const loop = (ts: number) => {
       if (pausedRef.current) {
@@ -516,8 +517,12 @@ export function CaidaGame({
           emitStats();
         }
       }
-      const scene = { phase, board, piece, next, score, lines, level };
-      drawScene(ctx, scene, touch);
+      // Nothing moves after the game over: it is drawn once
+      if (phase !== "gameover" || drawnPhase !== "gameover") {
+        const scene = { phase, board, piece, next, score, lines, level };
+        drawScene(ctx, scene, touch);
+        drawnPhase = phase;
+      }
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);
@@ -536,4 +541,4 @@ export function CaidaGame({
       aria-label="CAÍDA"
     />
   );
-}
+});

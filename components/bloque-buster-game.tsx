@@ -4,7 +4,7 @@
 // assets/spritesheet.js). The spritesheet is by Petraheim. Nothing here is
 // global state: the helpers receive the objects they read or change.
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
 
 import type {
   GameControls,
@@ -275,9 +275,24 @@ const blockSprite = (color: BlockColor): Sprite => [
   16,
 ];
 
+/** Built once: the blocks are drawn on every frame */
+const BLOCK_SPRITES: Record<BlockColor, Sprite> = {
+  gray: blockSprite("gray"),
+  red: blockSprite("red"),
+  yellow: blockSprite("yellow"),
+  cyan: blockSprite("cyan"),
+  magenta: blockSprite("magenta"),
+  hotpink: blockSprite("hotpink"),
+  green: blockSprite("green"),
+};
+
 const EXPLOSION_FRAMES = 4;
 /** ms */
 const EXPLOSION_DURATION = 150;
+
+/** Offsets of the squares of a retro explosion from the centre of the block */
+const SPARK_DX = [-20, 0, 20] as const;
+const SPARK_DY = [-6, 6] as const;
 
 /** Gray blocks have no frames of their own: they use the red ones */
 function explosionSprite({ color, elapsed }: Explosion): Sprite {
@@ -408,7 +423,7 @@ function drawBlock(
 ) {
   const { shapes } = palette;
   if (!shapes) {
-    drawSprite(ctx, sheet, blockSprite(color), x, y, BLOCK_W, BLOCK_H);
+    drawSprite(ctx, sheet, BLOCK_SPRITES[color], x, y, BLOCK_W, BLOCK_H);
     return;
   }
   const fill = shapes.blocks[color];
@@ -469,8 +484,8 @@ function drawExplosion(painter: Painter, explosion: Explosion) {
   const size = 12 - frame * 3;
   const spread = 1 + frame * 0.3;
   ctx.fillStyle = fill;
-  for (const dx of [-20, 0, 20]) {
-    for (const dy of [-6, 6]) {
+  for (const dx of SPARK_DX) {
+    for (const dy of SPARK_DY) {
       ctx.fillRect(
         x + BLOCK_W / 2 + dx * spread - size / 2,
         y + BLOCK_H / 2 + dy * spread - size / 2,
@@ -579,7 +594,7 @@ function drawScene(painter: Painter, scene: Scene) {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function BloqueBusterGame({
+export const BloqueBusterGame = memo(function BloqueBusterGame({
   ref,
   paused,
   skin,
@@ -665,6 +680,8 @@ export function BloqueBusterGame({
     let served = false;
     const keys: Record<string, boolean> = {};
     let lastStats: PlayStats | null = null;
+    /** True once the final still frame of a finished game is on screen */
+    let settled = false;
 
     const emitStats = () => {
       if (
@@ -680,6 +697,7 @@ export function BloqueBusterGame({
 
     const setPhase = (value: GamePhase) => {
       phase = value;
+      settled = false;
       onPhaseRef.current(value);
     };
 
@@ -855,7 +873,11 @@ export function BloqueBusterGame({
         update(dt);
         emitStats();
       }
-      draw();
+      // A finished game with no explosions left never changes: one last frame,
+      // and another only if the skin does
+      const still = phase === "gameover" && explosions.length === 0;
+      if (!still || !settled || drawnSkin !== skinRef.current) draw();
+      settled = still;
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);
@@ -881,4 +903,4 @@ export function BloqueBusterGame({
       aria-label="BLOQUE BUSTER"
     />
   );
-}
+});

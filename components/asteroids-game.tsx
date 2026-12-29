@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
 import type {
   GameControls,
   GamePhase,
@@ -120,6 +120,44 @@ function setGlow(
   ctx.shadowBlur = glow * (window.devicePixelRatio || 1);
 }
 
+// ── Glow sprites ─────────────────────────────────────────────────────────────
+// `shadowBlur` is expensive, so each glowing shape is drawn once off screen and
+// then copied. The key is whatever owns the shape
+type Sprites = {
+  dpr: number;
+  images: WeakMap<object, HTMLCanvasElement>;
+};
+
+/** Centred on (x, y); `reach` is how far the shape goes from its centre */
+function drawSprite(
+  ctx: CanvasRenderingContext2D,
+  { dpr, images }: Sprites,
+  key: object,
+  reach: number,
+  { glow }: Palette,
+  paint: (target: CanvasRenderingContext2D) => void,
+  x = 0,
+  y = 0,
+) {
+  let image = images.get(key);
+  if (!image) {
+    // Room for the glow and the line width around the shape
+    const half = reach + glow * 1.5 + 4;
+    image = document.createElement("canvas");
+    image.width = image.height = Math.ceil(half * 2 * dpr);
+    const target = image.getContext("2d");
+    if (target) {
+      target.setTransform(dpr, 0, 0, dpr, image.width / 2, image.height / 2);
+      paint(target);
+    }
+    images.set(key, image);
+  }
+  const size = image.width / dpr;
+  // The glow is already in the image
+  ctx.shadowBlur = 0;
+  ctx.drawImage(image, x - size / 2, y - size / 2, size, size);
+}
+
 // ── Utils ────────────────────────────────────────────────────────────────────
 const wrap = (v: number, max: number) => ((v % max) + max) % max;
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
@@ -152,15 +190,36 @@ class Bullet {
     if (this.ttl <= 0) this.dead = true;
   }
 
-  draw(ctx: CanvasRenderingContext2D, palette: Palette) {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    palette: Palette,
+    sprites: Sprites | null,
+  ) {
+    if (!sprites) {
+      this.paint(ctx, palette, this.x, this.y);
+      return;
+    }
+    drawSprite(
+      ctx,
+      sprites,
+      Bullet,
+      this.radius,
+      palette,
+      (target) => this.paint(target, palette, 0, 0),
+      this.x,
+      this.y,
+    );
+  }
+
+  paint(ctx: CanvasRenderingContext2D, palette: Palette, x: number, y: number) {
     setGlow(ctx, palette, palette.bullet);
     ctx.fillStyle = palette.bullet;
     if (palette.blocky) {
-      ctx.fillRect(this.x - 3, this.y - 3, 6, 6);
+      ctx.fillRect(x - 3, y - 3, 6, 6);
       return;
     }
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+    ctx.arc(x, y, this.radius, 0, Math.PI * 2);
     ctx.fill();
   }
 }
@@ -214,10 +273,25 @@ class Asteroid {
     ];
   }
 
-  draw(ctx: CanvasRenderingContext2D, palette: Palette) {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    palette: Palette,
+    sprites: Sprites | null,
+  ) {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.rot);
+    // The glow is the same on every side, so the sprite can be rotated
+    if (sprites)
+      drawSprite(ctx, sprites, this, this.radius, palette, (target) =>
+        this.paint(target, palette),
+      );
+    else this.paint(ctx, palette);
+    ctx.restore();
+  }
+
+  /** Around the origin */
+  paint(ctx: CanvasRenderingContext2D, palette: Palette) {
     setGlow(ctx, palette, palette.asteroid);
     ctx.strokeStyle = palette.asteroid;
     ctx.lineWidth = 1.5 * palette.lineScale;
@@ -232,7 +306,6 @@ class Asteroid {
       ctx.fill();
     }
     ctx.stroke();
-    ctx.restore();
   }
 }
 
@@ -351,7 +424,11 @@ class Ship {
     return [new Bullet(ox, oy, this.angle)];
   }
 
-  draw(ctx: CanvasRenderingContext2D, palette: Palette) {
+  draw(
+    ctx: CanvasRenderingContext2D,
+    palette: Palette,
+    sprites: Sprites | null,
+  ) {
     if (this.dead) return;
     // Blink while invincible after respawning
     if (this.invincible > 0 && Math.floor(this.invincible * 8) % 2 === 0)
@@ -360,6 +437,31 @@ class Ship {
     ctx.save();
     ctx.translate(this.x, this.y);
     ctx.rotate(this.angle);
+    // The flame uses them too
+    ctx.lineWidth = 1.5 * palette.lineScale;
+    ctx.lineJoin = palette.lineJoin;
+    if (sprites)
+      drawSprite(ctx, sprites, Ship, 20, palette, (target) =>
+        this.paint(target, palette),
+      );
+    else this.paint(ctx, palette);
+
+    // Thruster flame
+    if (this.thrusting && Math.random() > 0.35) {
+      ctx.beginPath();
+      ctx.moveTo(-8, -4);
+      ctx.lineTo(-8 - rand(6, 14), 0);
+      ctx.lineTo(-8, 4);
+      setGlow(ctx, palette, palette.flame);
+      ctx.strokeStyle = palette.flame;
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  /** Around the origin, nose to the right */
+  paint(ctx: CanvasRenderingContext2D, palette: Palette) {
     setGlow(ctx, palette, palette.ship);
     ctx.strokeStyle = palette.ship;
     ctx.lineWidth = 1.5 * palette.lineScale;
@@ -377,19 +479,6 @@ class Ship {
       ctx.fill();
     }
     ctx.stroke();
-
-    // Thruster flame
-    if (this.thrusting && Math.random() > 0.35) {
-      ctx.beginPath();
-      ctx.moveTo(-8, -4);
-      ctx.lineTo(-8 - rand(6, 14), 0);
-      ctx.lineTo(-8, 4);
-      setGlow(ctx, palette, palette.flame);
-      ctx.strokeStyle = palette.flame;
-      ctx.stroke();
-    }
-
-    ctx.restore();
   }
 }
 
@@ -454,10 +543,21 @@ function drawLifeIcon(
   x: number,
   y: number,
   palette: Palette,
+  sprites: Sprites | null,
 ) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(-Math.PI / 2);
+  if (sprites)
+    drawSprite(ctx, sprites, paintLifeIcon, 9, palette, (target) =>
+      paintLifeIcon(target, palette),
+    );
+  else paintLifeIcon(ctx, palette);
+  ctx.restore();
+}
+
+/** Around the origin, nose to the right */
+function paintLifeIcon(ctx: CanvasRenderingContext2D, palette: Palette) {
   setGlow(ctx, palette, palette.ship);
   ctx.strokeStyle = palette.ship;
   ctx.lineWidth = 1.2 * palette.lineScale;
@@ -473,7 +573,6 @@ function drawLifeIcon(
     ctx.fill();
   }
   ctx.stroke();
-  ctx.restore();
 }
 
 function drawHUD(
@@ -481,6 +580,7 @@ function drawHUD(
   stats: PlayStats & { lives: number },
   tripleShot: number,
   palette: Palette,
+  sprites: Sprites | null,
 ) {
   setGlow(ctx, palette, palette.hud);
   ctx.fillStyle = palette.hud;
@@ -494,7 +594,7 @@ function drawHUD(
   ctx.fillText(`NIVEL ${stats.level}`, W / 2, 26);
 
   for (let i = 0; i < stats.lives; i++)
-    drawLifeIcon(ctx, W - 16 - i * 22, 18, palette);
+    drawLifeIcon(ctx, W - 16 - i * 22, 18, palette, sprites);
 
   if (tripleShot > 0) {
     ctx.textAlign = "left";
@@ -527,7 +627,7 @@ function drawStartScreen(
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function AsteroidsGame({
+export const AsteroidsGame = memo(function AsteroidsGame({
   ref,
   paused,
   skin,
@@ -813,8 +913,14 @@ export function AsteroidsGame({
     // ── Draw ──
     /** Skin of the frame on screen */
     let drawnSkin: GameSkin | null = null;
+    /** Only the skins with glow use them; rebuilt when the skin changes */
+    let sprites: Sprites | null = null;
     const draw = () => {
-      drawnSkin = skinRef.current;
+      if (drawnSkin !== skinRef.current) {
+        drawnSkin = skinRef.current;
+        sprites =
+          PALETTES[drawnSkin].glow > 0 ? { dpr, images: new WeakMap() } : null;
+      }
       const palette = PALETTES[drawnSkin];
       ctx.shadowBlur = 0;
       ctx.fillStyle = palette.background;
@@ -823,13 +929,19 @@ export function AsteroidsGame({
       // Filled asteroids would hide the explosion behind them
       const filled = palette.asteroidFill !== null;
       if (!filled) particles.forEach((p) => p.draw(ctx, palette));
-      asteroids.forEach((a) => a.draw(ctx, palette));
+      asteroids.forEach((a) => a.draw(ctx, palette, sprites));
       if (filled) particles.forEach((p) => p.draw(ctx, palette));
       powerUps.forEach((p) => p.draw(ctx, palette));
-      bullets.forEach((b) => b.draw(ctx, palette));
-      ship?.draw(ctx, palette);
+      bullets.forEach((b) => b.draw(ctx, palette, sprites));
+      ship?.draw(ctx, palette, sprites);
 
-      drawHUD(ctx, { score, lives, level }, ship?.tripleShot ?? 0, palette);
+      drawHUD(
+        ctx,
+        { score, lives, level },
+        ship?.tripleShot ?? 0,
+        palette,
+        sprites,
+      );
       if (phase === "idle") drawStartScreen(ctx, palette, touch);
     };
 
@@ -855,6 +967,18 @@ export function AsteroidsGame({
     onPhaseRef.current("idle");
     emitStats();
 
+    /**
+     * A finished game is still once nothing on screen depends on time: no
+     * particles, no pulsing power-up and no flickering flame (FIN pressed while
+     * thrusting)
+     */
+    const isStill = () =>
+      phase === "gameover" &&
+      particles.length === 0 &&
+      powerUps.length === 0 &&
+      !(ship && !ship.dead && ship.thrusting);
+    let wasStill = false;
+
     let lastTime: number | null = null;
     let rafId = 0;
     const loop = (ts: number) => {
@@ -872,7 +996,11 @@ export function AsteroidsGame({
       const dt = lastTime === null ? 0 : Math.min((ts - lastTime) / 1000, 0.05);
       lastTime = ts;
       update(dt);
-      draw();
+      // The last frame of a still scene stays on screen, redrawn only if the
+      // skin changes
+      const still = isStill();
+      if (!still || !wasStill || drawnSkin !== skinRef.current) draw();
+      wasStill = still;
       emitStats();
       rafId = requestAnimationFrame(loop);
     };
@@ -896,4 +1024,4 @@ export function AsteroidsGame({
       aria-label="ASTEROIDES"
     />
   );
-}
+});

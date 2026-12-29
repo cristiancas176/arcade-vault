@@ -4,6 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   experimental: {
     agentFeedback: true,
+    // `next dev` runs generateStaticParams in a child process that it ends with
+    // process.exit(). On Windows with Node 24 that can trip a libuv assertion
+    // (UV_HANDLE_CLOSING) while the Supabase connections close. A worker thread
+    // does not exit the process. The build keeps using processes.
+    workerThreads: process.env.NODE_ENV === "development",
   },
   cacheComponents: true,
   partialPrefetching: true,

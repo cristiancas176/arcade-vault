@@ -4,7 +4,7 @@
 // The Spriters Resource. Nothing here is global state: the helpers receive the
 // snake or scene they need and return new values.
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
 
 import type {
   GameControls,
@@ -47,6 +47,9 @@ const DIRECTIONS: Partial<Record<string, Cell>> = {
 };
 
 const START_DIRECTION: Cell = { x: 1, y: 0 };
+
+/** Left and right of where the head looks */
+const EYE_SIDES = [-1, 1] as const;
 
 // ── Skins ────────────────────────────────────────────────────────────────────
 // Visual only: cells, timings and sizes of the board are the same in every skin
@@ -354,7 +357,7 @@ function drawSnake(
   const cy = snake[0].y * CELL + CELL / 2;
   ctx.shadowBlur = 0;
   ctx.fillStyle = palette.eye;
-  for (const side of [-1, 1]) {
+  for (const side of EYE_SIDES) {
     const ex = cx + direction.x * 8 - direction.y * 8 * side;
     const ey = cy + direction.y * 8 + direction.x * 8 * side;
     if (palette.squareEyes) {
@@ -405,7 +408,7 @@ function drawScene(
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function SerpentinaGame({
+export const SerpentinaGame = memo(function SerpentinaGame({
   ref,
   paused,
   skin,
@@ -593,18 +596,20 @@ export function SerpentinaGame({
     // ── Draw ──
     /** Built the first time a skin repaints the fruit, then reused */
     let repainted: Sheet | null = null;
+    const original: Sheet = { image: sheet, y: SPRITE_Y };
     const sheetFor = ({ fruitColors }: Palette): Sheet | null => {
       if (!sheetReady) return null;
-      const original = { image: sheet, y: SPRITE_Y };
       if (!fruitColors) return original;
       repainted ??= repaintSprites(sheet, fruitColors);
       return repainted ?? original;
     };
 
-    /** Skin of the frame on screen */
+    /** Skin and phase of the frame on screen */
     let drawnSkin: GameSkin | null = null;
+    let drawnPhase: GamePhase | null = null;
     const draw = () => {
       drawnSkin = skinRef.current;
+      drawnPhase = phase;
       const palette = PALETTES[drawnSkin];
       drawScene(
         ctx,
@@ -656,7 +661,10 @@ export function SerpentinaGame({
           emitStats();
         }
       }
-      draw();
+      // After game over the scene is still: once its last frame is on screen,
+      // it is redrawn only if the skin changes
+      const still = phase === "gameover" && drawnPhase === "gameover";
+      if (!still || drawnSkin !== skinRef.current) draw();
       rafId = requestAnimationFrame(loop);
     };
     rafId = requestAnimationFrame(loop);
@@ -677,4 +685,4 @@ export function SerpentinaGame({
       aria-label="SERPENTINA"
     />
   );
-}
+});

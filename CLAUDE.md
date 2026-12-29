@@ -60,8 +60,7 @@ No test runner is configured.
 
 Features are meant to go through `/spec` (write the spec) and then `/spec-impl` (implement it), following https://github.com/Klerith/fernando-skills. A new game starts with `/add-game` instead of `/spec`, and its spec can be implemented with `/spec-impl-game`. Some agents do not follow this flow (see Agents).
 
-`specs/game-jam/<id>/` holds the three specs of a game prepared by the `game-jam` agent (game, content and polish). For `ranaria` only the first is implemented. `specs/12` to `specs/16` are performance analyses of the five playable games, all still `Borrador`: none of their changes is in the code.
-
+`specs/game-jam/<id>/` holds the three specs of a game prepared by the `game-jam` agent (game, content and polish). For `ranaria` only the first is implemented.
 Specs live in `specs/NN-slug.md`, written in Spanish, with the state `Borrador` → `Aprobado` → `Implementado` in the header. Only the user marks a spec `Aprobado`, and `/spec-impl` accepts no other state. `specs/.spec-config.yml` makes `/spec-impl` create the `spec-NN-slug` branch without asking (`AutoCreateBranch: true`) and never commit on its own (`AutoCommitSteps: false`).
 
 ## Skills
@@ -90,7 +89,7 @@ The project agents are checked into `.claude/agents/`. They are written for this
 | `mobile-porter`    | Audits the games named on desktop and on an emulated phone, and fixes them                                                                                           | A mobile spec (`specs/NN-mobile-juegos.md`, none yet), code and docs        |
 | `game-performance` | Audits one named game per run against 7 performance patterns and applies the missing ones to the code. Measures in the browser only if asked. No commits or branches | The game component and, for `memo` and the HUD, `game-player.tsx`. No specs |
 
-`skin-designer` and `mobile-porter` implement their own spec without waiting for `Aprobado`, and only mark it `Implementado` if lint, type check and build pass. `game-performance` needs no spec; it only reads `specs/12` to `specs/16`. `mobile-porter` and `game-performance` use the Playwright MCP tools, which `.mcp.json` does not declare.
+`skin-designer` and `mobile-porter` implement their own spec without waiting for `Aprobado`, and only mark it `Implementado` if lint, type check and build pass. `game-performance` needs no spec; it only consults the game's spec and, if one exists, its performance spec (`specs/NN-rendimiento-<id>.md`, none now). `mobile-porter` and `game-performance` use the Playwright MCP tools, which `.mcp.json` does not declare.
 
 ## Tooling
 

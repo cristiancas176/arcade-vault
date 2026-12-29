@@ -4,7 +4,7 @@
 // letters on four lily pads. Everything is drawn with the canvas, with no
 // images. Nothing here is global state: the helpers receive what they need.
 
-import { useEffect, useImperativeHandle, useRef } from "react";
+import { memo, useEffect, useImperativeHandle, useRef } from "react";
 
 import type {
   GameControls,
@@ -124,6 +124,16 @@ const COLORS = {
   title: "#1fd1c1",
 } as const;
 
+// Fixed lists of the drawing, built once instead of on every frame
+/** Left and right of Tila */
+const SIDES = [-1, 1] as const;
+const VEIN_ANGLES = [0, 0.75, 1.5, 2.25, 3] as const;
+const LANE_DASH = [22, 18];
+const SOLID_LINE: number[] = [];
+const TANKER_BANDS = [30, 60] as const;
+const LOG_GRAIN = [10, 19, 27] as const;
+const SPLASH_RADII = [10, 21] as const;
+
 /** Neon outline of each vehicle */
 const VEHICLE_COLORS: Record<VehicleKind, string> = {
   van: "#ff2bd6",
@@ -232,7 +242,7 @@ function drawTila(
   ctx.rotate(FACING[facing]);
 
   // Legs
-  for (const side of [-1, 1]) {
+  for (const side of SIDES) {
     fillEllipse(ctx, COLORS.frogDark, side * 13, 11, 6, 9);
     fillEllipse(ctx, COLORS.frogDark, side * 13, -7, 4, 6);
   }
@@ -243,7 +253,7 @@ function drawTila(
   fillRound(ctx, COLORS.backpack, -8, -1, 16, 15, 5);
   fillRound(ctx, COLORS.letter, -5, 3, 10, 7, 1);
   // Eyes
-  for (const side of [-1, 1]) {
+  for (const side of SIDES) {
     fillEllipse(ctx, COLORS.eye, side * 7, -13, 5, 5);
     fillEllipse(ctx, COLORS.pupil, side * 7, -15, 2.5, 2.5);
   }
@@ -263,7 +273,7 @@ function drawLilyPad(ctx: CanvasRenderingContext2D, x: number, y: number) {
   ctx.strokeStyle = COLORS.lilyVein;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  for (const angle of [0, 0.75, 1.5, 2.25, 3]) {
+  for (const angle of VEIN_ANGLES) {
     const a = angle + 0.07;
     ctx.moveTo(x, y);
     ctx.lineTo(x + Math.cos(a) * 17, y + Math.sin(a) * 17);
@@ -327,14 +337,14 @@ function drawBoard(
   // Dashed lines between the lanes of the highway
   ctx.strokeStyle = COLORS.laneLine;
   ctx.lineWidth = 2;
-  ctx.setLineDash([22, 18]);
+  ctx.setLineDash(LANE_DASH);
   ctx.beginPath();
   for (let row = ISLAND_ROW + 2; row < START_ROW; row++) {
     ctx.moveTo(0, row * CELL);
     ctx.lineTo(W, row * CELL);
   }
   ctx.stroke();
-  ctx.setLineDash([]);
+  ctx.setLineDash(SOLID_LINE);
 
   // Joints of the sidewalk
   ctx.strokeStyle = COLORS.joint;
@@ -392,7 +402,7 @@ function drawVehicle(
       outline(1, top + 3, width - 46, inner - 2, 17);
       outline(width - 40, top + 2, 39, inner, 6);
       fillRound(ctx, COLORS.window, width - 16, top + 8, 9, inner - 12, 2);
-      for (const x of [30, 60]) fillRound(ctx, color, x, top + 7, 4, 24, 2);
+      for (const x of TANKER_BANDS) fillRound(ctx, color, x, top + 7, 4, 24, 2);
       break;
     case "car":
       outline(1, top + 3, width - 2, inner - 2, 13);
@@ -441,7 +451,7 @@ function drawPlatform(
       break;
     case "log":
       fillRound(ctx, "#6e4424", left, top, width, PLATFORM_H, 12);
-      for (const y of [10, 19, 27]) {
+      for (const y of LOG_GRAIN) {
         fillRound(ctx, "#8d5a32", left + 16, top + y, width - 44, 3, 1.5);
       }
       fillEllipse(ctx, "#c99a66", left + width - 11, rowY(row), 9, 16);
@@ -488,7 +498,7 @@ function drawMark(ctx: CanvasRenderingContext2D, { kind, x, y }: Mark) {
     }
   } else {
     // Two rings on the water
-    for (const radius of [10, 21]) {
+    for (const radius of SPLASH_RADII) {
       ctx.moveTo(x + radius, y);
       ctx.arc(x, y, radius, 0, Math.PI * 2);
     }
@@ -564,7 +574,7 @@ function isTextField(target: EventTarget | null) {
 }
 
 // ── Component ────────────────────────────────────────────────────────────────
-export function RanariaGame({
+export const RanariaGame = memo(function RanariaGame({
   ref,
   paused,
   onStats,
@@ -640,6 +650,8 @@ export function RanariaGame({
     /** Seconds until she reappears; 0 while she is in play */
     let wait = 0;
     let mark: Mark | null = null;
+    /** True once the scene of a finished game is on screen */
+    let overDrawn = false;
 
     const emitStats = () => {
       if (
@@ -689,6 +701,7 @@ export function RanariaGame({
       level = 1;
       t = 0;
       delivered = LILY_X.map(() => false);
+      overDrawn = false;
       respawn();
       setPhase("playing");
       emitStats();
@@ -884,7 +897,10 @@ export function RanariaGame({
         update(dt);
         emitStats();
       }
+      // After game over the scene is still: one last frame is enough
+      if (overDrawn) return;
       draw();
+      overDrawn = phase === "gameover";
     };
     rafId = requestAnimationFrame(loop);
 
@@ -902,4 +918,4 @@ export function RanariaGame({
       aria-label="RANARIA"
     />
   );
-}
+});

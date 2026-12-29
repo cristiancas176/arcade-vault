@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -69,6 +70,10 @@ function subscribeSkin(listener: () => void) {
   };
 }
 
+const formatLives = (lives: number) =>
+  lives > 0 ? Array.from({ length: lives }, () => "♥").join(" ") : "\u00a0";
+const formatLevel = (level: number) => String(level).padStart(2, "0");
+
 /** Games with `playable` and a registry entry run for real; the rest keep the static mock-up. */
 export function GamePlayer({ game }: { game: Game }) {
   const { user } = useSession();
@@ -78,25 +83,42 @@ export function GamePlayer({ game }: { game: Game }) {
   const initialStats = entry?.initialStats ?? MOCK_STATS;
   const [paused, setPaused] = useState(false);
   const [over, setOver] = useState(false);
-  const [stats, setStats] = useState(initialStats);
   const [phase, setPhase] = useState<GamePhase>("idle");
   const [finalScore, setFinalScore] = useState(0);
   const controlsRef = useRef<GameControls>(null);
+  // The figures are written straight to the DOM: a new score renders nothing
+  const scoreRef = useRef<HTMLDivElement>(null);
+  const livesRef = useRef<HTMLDivElement>(null);
+  const linesRef = useRef<HTMLDivElement>(null);
+  const levelRef = useRef<HTMLDivElement>(null);
   const skin = useSyncExternalStore(subscribeSkin, readSkin, serverSkin);
   const playerName = user?.name ?? "INVITADO";
   // The mock-ups have no phases: their buttons are always active
   const canAct = !playable || phase === "playing";
+
+  const writeStats = useCallback(
+    ({ score, lives, lines, level }: PlayStats) => {
+      const write = (node: HTMLElement | null, text: string) => {
+        if (node) node.textContent = text;
+      };
+      write(scoreRef.current, String(score));
+      if (lives !== undefined) write(livesRef.current, formatLives(lives));
+      if (lines !== undefined) write(linesRef.current, String(lines));
+      write(levelRef.current, formatLevel(level));
+    },
+    [],
+  );
 
   // Routes are hidden instead of unmounted, so the state is reset on the way out
   useLayoutEffect(() => {
     return () => {
       setPaused(false);
       setOver(false);
-      setStats(initialStats);
+      writeStats(initialStats);
       setPhase("idle");
       setFinalScore(0);
     };
-  }, [initialStats]);
+  }, [initialStats, writeStats]);
 
   // Pause shortcuts. Effects are cleaned up when the route is hidden, so they
   // only listen while the player is visible.
@@ -138,11 +160,12 @@ export function GamePlayer({ game }: { game: Game }) {
     else setOver(true);
   };
 
-  const handleGameOver = (score: number) => {
+  // Stable, like `writeStats`, so that the memoized games do not render again
+  const handleGameOver = useCallback((score: number) => {
     setFinalScore(score);
     setPaused(false);
     setOver(true);
-  };
+  }, []);
 
   return (
     <div className="av-player fade-in">
@@ -154,27 +177,31 @@ export function GamePlayer({ game }: { game: Game }) {
           </div>
           <div className="hud-stat">
             <div className="l">Puntuación</div>
-            <div className="v">{stats.score}</div>
+            <div className="v" ref={scoreRef}>
+              {initialStats.score}
+            </div>
           </div>
-          {stats.lives !== undefined && (
+          {initialStats.lives !== undefined && (
             <div className="hud-stat lives">
               <div className="l">Vidas</div>
-              <div className="v">
-                {stats.lives > 0
-                  ? Array.from({ length: stats.lives }, () => "♥").join(" ")
-                  : "\u00a0"}
+              <div className="v" ref={livesRef}>
+                {formatLives(initialStats.lives)}
               </div>
             </div>
           )}
-          {stats.lines !== undefined && (
+          {initialStats.lines !== undefined && (
             <div className="hud-stat">
               <div className="l">Líneas</div>
-              <div className="v">{stats.lines}</div>
+              <div className="v" ref={linesRef}>
+                {initialStats.lines}
+              </div>
             </div>
           )}
           <div className="hud-stat level">
             <div className="l">Nivel</div>
-            <div className="v">{String(stats.level).padStart(2, "0")}</div>
+            <div className="v" ref={levelRef}>
+              {formatLevel(initialStats.level)}
+            </div>
           </div>
         </div>
         <div className="hud-actions">
@@ -237,7 +264,7 @@ export function GamePlayer({ game }: { game: Game }) {
               ref={controlsRef}
               paused={paused}
               skin={skin}
-              onStats={setStats}
+              onStats={writeStats}
               onPhase={setPhase}
               onGameOver={handleGameOver}
             />

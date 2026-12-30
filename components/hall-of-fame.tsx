@@ -8,7 +8,7 @@ import { formatDate } from "@/lib/format-date";
 import type { ScoreRow } from "@/lib/scores";
 import { createClient } from "@/lib/supabase/client";
 
-/** The signed-in player's mark, with the key of the game and name it belongs to. */
+/** The signed-in player's mark, with the key of the game and account it belongs to. */
 type BestMark = { key: string; rank: number; score: number; date: string };
 
 // Stable reference: rows is a dependency of an effect
@@ -30,8 +30,8 @@ export function HallOfFame({
   const rows = board ?? NO_ROWS;
   const [first, second, third] = rows;
 
-  const name = user?.name;
-  const markKey = `${game.id}/${name}`;
+  const userId = user?.id;
+  const markKey = `${game.id}/${userId}`;
   const [mark, setMark] = useState<BestMark | null>(null);
   // Ignores the mark of the previous tab or player while the new one loads
   const bestMark = mark?.key === markKey ? mark : null;
@@ -39,7 +39,7 @@ export function HallOfFame({
   // Asked from the browser because the session only exists here. It runs again
   // when the rows change and when the route is shown again.
   useEffect(() => {
-    if (!name) return;
+    if (!userId) return;
     let ignore = false;
 
     const load = async () => {
@@ -47,7 +47,7 @@ export function HallOfFame({
         .from("leaderboard")
         .select("rank, score, created_at")
         .eq("game_id", game.id)
-        .eq("player_name", name)
+        .eq("user_id", userId)
         .maybeSingle();
       if (ignore) return;
       if (error) console.warn("Could not load the best mark", error);
@@ -66,7 +66,7 @@ export function HallOfFame({
     return () => {
       ignore = true;
     };
-  }, [name, game.id, markKey, rows]);
+  }, [userId, game.id, markKey, rows]);
 
   return (
     <div className="av-hall fade-in">
@@ -164,7 +164,7 @@ export function HallOfFame({
               <div className="rk text-yellow">
                 #{String(bestMark.rank).padStart(2, "0")}
               </div>
-              <div className="pl text-yellow">{name}</div>
+              <div className="pl text-yellow">{user?.name}</div>
               <div className="sc text-yellow text-shadow-[0_0_6px_rgba(245,255,0,0.5)]">
                 {bestMark.score.toLocaleString("es-ES")}
               </div>

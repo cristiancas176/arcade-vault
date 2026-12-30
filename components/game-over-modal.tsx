@@ -25,10 +25,10 @@ export function GameOverModal({
   const [status, setStatus] = useState<SaveStatus>("idle");
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const save = async (name: string) => {
+  const save = async () => {
     setStatus("saving");
     try {
-      const { ok } = await saveScore({ gameId, name, score });
+      const { ok } = await saveScore({ gameId, score });
       setStatus(ok ? "saved" : "error");
     } catch {
       // The request never reached the server, for example without connection
@@ -79,7 +79,7 @@ export function GameOverModal({
                 className="input-row max-[500px]:flex-wrap"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  save(userName);
+                  save();
                 }}
               >
                 <input value={userName} readOnly aria-label="Tu nombre" />

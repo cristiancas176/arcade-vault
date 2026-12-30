@@ -6,6 +6,7 @@ type AuthPageProps = PageProps<"/auth">;
 /** Messages for the values of ?error=, so that the URL cannot write its own. */
 const URL_ERRORS: Record<string, string> = {
   enlace: "El enlace de confirmación ha caducado o no es válido.",
+  social: "No se pudo entrar con Google o GitHub. Inténtalo de nuevo.",
 };
 
 export default function AuthPage({ searchParams }: AuthPageProps) {

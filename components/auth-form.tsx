@@ -135,6 +135,16 @@ export function AuthForm({
     setNotice("Te hemos enviado otro correo de confirmación.");
   };
 
+  const signInWith = async (provider: "google" | "github") => {
+    clearMessages();
+    // Leaves the site; the provider comes back through /auth/callback
+    const { error } = await createClient().auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: `${window.location.origin}/auth/callback` },
+    });
+    if (error) setError(errorMessage(error.code));
+  };
+
   const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     clearMessages();
@@ -267,10 +277,18 @@ export function AuthForm({
 
         <div className="auth-divider">O CONTINÚA CON</div>
         <div className="social">
-          <button type="button" className="btn ghost">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => signInWith("google")}
+          >
             ◆ GOOGLE
           </button>
-          <button type="button" className="btn ghost">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => signInWith("github")}
+          >
             ▣ GITHUB
           </button>
         </div>

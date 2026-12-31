@@ -1,6 +1,6 @@
 # SPEC 12 — Registro, login y autenticación de usuarios
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 01, SPEC 04, SPEC 06
 > **Fecha:** 2026-12-29
 > **Objetivo:** Dar a los jugadores cuentas reales con Supabase Auth, de modo que se pueda jugar sin cuenta pero solo guardar puntuaciones con la sesión iniciada.

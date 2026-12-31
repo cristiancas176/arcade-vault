@@ -1,6 +1,6 @@
 # SPEC 13 — Medidas de seguridad básicas
 
-> **Estado:** Aprobado
+> **Estado:** Implementado
 > **Depende de:** SPEC 04, SPEC 06, SPEC 12
 > **Fecha:** 2026-12-31
 > **Objetivo:** Endurecer la aplicación y el proyecto de Supabase con headers de seguridad, un límite de registros por IP, rutas de cuenta protegidas en el proxy, permisos revisados y contraseña mínima comprobada.
@@ -79,7 +79,7 @@ Exigir sesión en otra pantalla será añadir su ruta a la segunda lista.
    - **Verificación:** cada casilla de la tabla «Rutas protegidas» se cumple.
 3. **Permiso de la función.** Crear la migración, aplicarla y nombrar el archivo con la versión que registre Supabase.
    - **Verificación:** los avisos de seguridad ya no señalan `rls_auto_enable`.
-4. **Panel de Supabase (manual, lo hace el usuario).** En Authentication: contraseña mínima de 8 y, en Rate Limits, 10 registros e inicios de sesión cada 5 minutos por IP.
+4. **Panel de Supabase (manual, lo hace el usuario).** En Authentication: contraseña mínima de 8 y, en Rate Limits, 10 peticiones cada 5 minutos por IP en «sign-ups (email/phone), sign-ins (OTP, magic link), recovery, resends and user updates». El límite de «sign-ins and token refreshes» se queda en 150, porque también cuenta las renovaciones de sesión que hace `proxy.ts`.
    - **Verificación:** el panel muestra los dos valores.
 5. **Comprobación de RLS.** Consultar que las tres tablas tienen RLS. Si alguna no lo tiene, activarlo con una migración.
    - **Verificación:** la consulta devuelve RLS activo en las tres.
@@ -125,7 +125,7 @@ Exigir sesión en otra pantalla será añadir su ruta a la segunda lista.
 | ------------------------------------------------------------------------- | -------------------------------------------------------------- |
 | El navegador reutiliza una redirección precargada tras cambiar la sesión. | El criterio de cerrar sesión lo comprueba con `npm run build`. |
 | Una redirección pierde la sesión recién renovada.                         | Copiar las cookies a la respuesta de redirección.              |
-| El límite cuenta también los inicios de sesión de una red compartida.     | Subir el valor en el panel si molesta.                         |
+| El límite de registros cuenta a toda una red compartida.                  | Subir el valor en el panel si molesta.                         |
 | El panel puede no ofrecer el límite con la forma o el valor previstos.    | Ajustar al campo que exista y anotar el valor real en la spec. |
 | Revocar el permiso podría afectar al disparador.                          | El criterio de la tabla de prueba lo comprueba.                |
 

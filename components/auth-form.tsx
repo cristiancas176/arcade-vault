@@ -176,6 +176,9 @@ export function AuthForm({
     });
   };
 
+  // Nothing to show while leaving, if the page got here without the proxy
+  if (status === "ready" || status === "needs-username") return null;
+
   return (
     <div className="av-auth-wrap fade-in">
       <div className="auth-card">

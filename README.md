@@ -21,7 +21,7 @@ Si falta alguna de las dos variables, el formulario muestra un error genérico y
 
 ### Supabase
 
-El catálogo de juegos y las puntuaciones se guardan en un proyecto de [Supabase](https://supabase.com):
+Las cuentas, el catálogo de juegos y las puntuaciones se guardan en un proyecto de [Supabase](https://supabase.com):
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=https://tu-proyecto.supabase.co          # URL del proyecto
@@ -36,14 +36,16 @@ El build también lee la base de datos: si falta una variable o el proyecto est�
 
 Los cambios de la base están en `supabase/migrations/` y se aplican en orden, por el nombre del archivo:
 
-| Migración                                   | Qué crea                                                |
-| ------------------------------------------- | ------------------------------------------------------- |
-| `20261222031518_games_and_scores.sql`       | Tablas `games` y `scores`, permisos, RLS y los 9 juegos |
-| `20261222031915_leaderboard_views.sql`      | Vistas `leaderboard` y `game_stats`                     |
-| `20261222235317_caida_playable.sql`         | Activa CAÍDA como juego jugable                         |
-| `20261223013444_bloque_buster_playable.sql` | Activa BLOQUE BUSTER como juego jugable                 |
-| `20261223152747_serpentina_playable.sql`    | Activa SERPENTINA y cambia su descripción larga         |
-| `20261228161700_ranaria_playable.sql`       | Activa RANARIA como juego jugable                       |
+| Migración                                   | Qué crea                                                 |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `20261222031518_games_and_scores.sql`       | Tablas `games` y `scores`, permisos, RLS y los 9 juegos  |
+| `20261222031915_leaderboard_views.sql`      | Vistas `leaderboard` y `game_stats`                      |
+| `20261222235317_caida_playable.sql`         | Activa CAÍDA como juego jugable                          |
+| `20261223013444_bloque_buster_playable.sql` | Activa BLOQUE BUSTER como juego jugable                  |
+| `20261223152747_serpentina_playable.sql`    | Activa SERPENTINA y cambia su descripción larga          |
+| `20261228161700_ranaria_playable.sql`       | Activa RANARIA como juego jugable                        |
+| `20261230151825_profiles.sql`               | Tabla `profiles` con el usuario de cada cuenta           |
+| `20261230160247_scores_by_user.sql`         | Liga las puntuaciones a la cuenta y borra las anteriores |
 
 Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
 
@@ -62,7 +64,21 @@ Después de cambiar el esquema, vuelve a generar los tipos en `lib/supabase/data
 npx supabase gen types typescript --linked > lib/supabase/database.types.ts
 ```
 
-El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (consultas con caché), `save-score.ts` (guardar puntuaciones), `or-null.ts` y `format-date.ts` (auxiliares) y `supabase/public.ts` (cliente sin cookies). Si no carga el catálogo, se muestra `app/error.tsx`.
+El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (consultas con caché), `save-score.ts` (guardar puntuaciones), `username.ts` (regla del usuario), `or-null.ts` y `format-date.ts` (auxiliares) y `supabase/public.ts` (cliente sin cookies). La sesión se renueva en `proxy.ts`. Si no carga el catálogo, se muestra `app/error.tsx`.
+
+## Cuentas
+
+Se puede jugar sin cuenta; para guardar puntuaciones hay que iniciar sesión con correo y contraseña, con Google o con GitHub. Cada jugador aparece en las clasificaciones con un usuario único de 3 a 10 caracteres (`A-Z 0-9 _`).
+
+Esta configuración se hace una vez en el panel de Supabase, en Authentication. Ningún secreto va al repositorio.
+
+1. **SMTP propio:** host `smtp.resend.com`, puerto `465`, usuario `resend`, contraseña igual a una clave de la API de Resend y un remitente de un dominio verificado en Resend.
+2. **Proveedor Email:** confirmación de correo activada y contraseña mínima de 8.
+3. **URL Configuration:** Site URL `http://localhost:3000` y URL de redirección `http://localhost:3000/**`.
+4. **Plantilla «Confirm signup»:** el enlace debe ser `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+5. **Google y GitHub:** crea una app OAuth en cada uno, usando como URL de callback la que muestra Supabase (termina en `/auth/v1/callback`), y pega su Client ID y su Secret en el proveedor.
+
+Para usar otra URL, como la de producción, hay que añadirla en los puntos 3 y 4. No hay recuperación de contraseña ni gestión de la cuenta.
 
 ## Juegos
 
@@ -98,7 +114,7 @@ Tiene tres skins, que se eligen en el HUD y solo cambian el aspecto: CLÁSICO (p
 | Mediano   | 50     |
 | Pequeño   | 100    |
 
-Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. Al terminar, quien haya iniciado sesión puede guardar su puntuación. Las clasificaciones del detalle del juego y del Salón de la Fama muestran la mejor marca de cada nombre.
+Hay 3 vidas con invencibilidad al reaparecer, un nivel nuevo al limpiar todos los asteroides y un power-up cian `3x` de disparo triple durante 5 segundos. La partida se pausa sola si cambias de pestaña. Al terminar, quien haya iniciado sesión puede guardar su puntuación. Las clasificaciones del detalle del juego y del Salón de la Fama muestran la mejor marca de cada jugador.
 
 ### CAÍDA
 
@@ -177,7 +193,7 @@ Se empieza con Espacio desde el cartel de inicio. Por ahora solo se controla con
 
 Hay 3 vidas y 30 segundos por intento. Se pierde una vida al ser atropellada, caer al agua, salir de la pantalla sobre una plataforma, fallar un nenúfar o quedarse sin tiempo. Cada nivel completado acelera los carriles, hasta el doble. La partida termina al perder las 3 vidas o al pulsar FIN. La pausa al cambiar de pestaña y el guardado de la puntuación funcionan igual que en ASTEROIDES.
 
-La sesión todavía es simulada: se pierde al recargar y la base no la comprueba, así que cualquiera con la clave publicable puede insertar puntuaciones.
+Todavía no hay protección contra trampas: una cuenta puede enviar cualquier puntuación propia.
 
 ## Usa Spec Driven Design
 

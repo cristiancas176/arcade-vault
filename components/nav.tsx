@@ -14,8 +14,7 @@ const LINKS = [
   {
     href: "/games",
     label: "Biblioteca",
-    isActive: (path: string) =>
-      path === "/games" || path.startsWith("/games/"),
+    isActive: (path: string) => path === "/games" || path.startsWith("/games/"),
   },
   {
     href: "/hall-of-fame",
@@ -54,7 +53,7 @@ function NavLink({
 
 export function Nav() {
   const pathname = usePathname();
-  const { user, signOut } = useSession();
+  const { status, user, signOut } = useSession();
   const [open, setOpen] = useState(false);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
   const close = () => setOpen(false);
@@ -94,7 +93,22 @@ export function Nav() {
           <span className="coin" />
           <span>CRÉDITOS · 03</span>
         </div>
-        {user ? (
+        {status === "loading" ? (
+          // Keeps the space, so the bar does not jump when the session is known
+          <span
+            className="btn auth-btn invisible min-[841px]:max-[1220px]:ml-0"
+            aria-hidden="true"
+          >
+            Iniciar Sesión
+          </span>
+        ) : status === "needs-username" ? (
+          <Link
+            href="/auth/username"
+            className="btn auth-btn text-center min-[841px]:max-[1220px]:ml-0"
+          >
+            Elegir usuario
+          </Link>
+        ) : user ? (
           // Tighter than the template on mobile, so a 10-character name fits at 375px
           <button
             type="button"
@@ -104,7 +118,10 @@ export function Nav() {
             {user.name} ▾
           </button>
         ) : (
-          <Link href="/auth" className="btn auth-btn text-center min-[841px]:max-[1220px]:ml-0">
+          <Link
+            href="/auth"
+            className="btn auth-btn text-center min-[841px]:max-[1220px]:ml-0"
+          >
             Iniciar Sesión
           </Link>
         )}

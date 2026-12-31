@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/public";
 // Postgres marks every column of a view as nullable, but these never are:
 // they come from not null columns, so the queries assert them with "!".
 
-/** Best mark of each name in a game, from first place down. */
+/** Best mark of each account in a game, from first place down. */
 export async function getLeaderboard(
   gameId: string,
   limit: number,

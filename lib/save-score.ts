@@ -4,25 +4,19 @@ import { updateTag } from "next/cache";
 import { getGame } from "@/lib/catalog";
 import { createClient } from "@/lib/supabase/server";
 
-// The same limits as the scores table
-const MAX_NAME = 10;
+// The same limit as the scores table
 const MAX_SCORE = 10_000_000;
 
-/** Stores one finished game. The session is simulated, so it cannot be checked. */
+/** Stores one finished game of the signed-in player. */
 export async function saveScore(input: {
   gameId: string;
-  name: string;
   score: number;
 }): Promise<{ ok: boolean }> {
   // A Server Action can be called with anything, whatever its type says
-  const { gameId, name, score } = input;
+  const { gameId, score } = input;
 
   if (
     typeof gameId !== "string" ||
-    typeof name !== "string" ||
-    name !== name.trim() ||
-    name.length < 1 ||
-    name.length > MAX_NAME ||
     !Number.isInteger(score) ||
     score < 1 ||
     score > MAX_SCORE
@@ -35,9 +29,13 @@ export async function saveScore(input: {
     if (!game?.playable) return { ok: false };
 
     const supabase = await createClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return { ok: false };
+
+    // The database sets user_id from the session
     const { error } = await supabase
       .from("scores")
-      .insert({ game_id: gameId, player_name: name, score });
+      .insert({ game_id: gameId, score });
 
     if (error) {
       console.error("Save score: Supabase rejected the insert", error);

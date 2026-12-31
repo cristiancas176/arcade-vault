@@ -46,6 +46,7 @@ Los cambios de la base están en `supabase/migrations/` y se aplican en orden, p
 | `20261228161700_ranaria_playable.sql`       | Activa RANARIA como juego jugable                        |
 | `20261230151825_profiles.sql`               | Tabla `profiles` con el usuario de cada cuenta           |
 | `20261230160247_scores_by_user.sql`         | Liga las puntuaciones a la cuenta y borra las anteriores |
+| `20261231191016_revoke_rls_auto_enable.sql` | Impide ejecutar `rls_auto_enable()` desde la API         |
 
 Para prepararlas en un proyecto nuevo, con la [CLI de Supabase](https://supabase.com/docs/guides/local-development):
 
@@ -64,11 +65,11 @@ Después de cambiar el esquema, vuelve a generar los tipos en `lib/supabase/data
 npx supabase gen types typescript --linked > lib/supabase/database.types.ts
 ```
 
-El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (consultas con caché), `save-score.ts` (guardar puntuaciones), `username.ts` (regla del usuario), `or-null.ts` y `format-date.ts` (auxiliares) y `supabase/public.ts` (cliente sin cookies). La sesión se renueva en `proxy.ts`. Si no carga el catálogo, se muestra `app/error.tsx`.
+El código que usa la base está en `lib/`: `catalog.ts` y `score-queries.ts` (consultas con caché), `save-score.ts` (guardar puntuaciones), `username.ts` (regla del usuario), `or-null.ts` y `format-date.ts` (auxiliares) y `supabase/public.ts` (cliente sin cookies). La sesión se renueva en `proxy.ts`, que además redirige en las rutas de cuenta. Si no carga el catálogo, se muestra `app/error.tsx`.
 
 ## Cuentas
 
-Se puede jugar sin cuenta; para guardar puntuaciones hay que iniciar sesión con correo y contraseña, con Google o con GitHub. Cada jugador aparece en las clasificaciones con un usuario único de 3 a 10 caracteres (`A-Z 0-9 _`).
+Se puede jugar sin cuenta; para guardar puntuaciones hay que iniciar sesión con correo y contraseña, con Google o con GitHub. Cada jugador aparece en las clasificaciones con un usuario único de 3 a 10 caracteres (`A-Z 0-9 _`). Con la sesión iniciada no se ven las pantallas de inicio de sesión ni de crear cuenta.
 
 Esta configuración se hace una vez en el panel de Supabase, en Authentication. Ningún secreto va al repositorio.
 
@@ -77,6 +78,7 @@ Esta configuración se hace una vez en el panel de Supabase, en Authentication. 
 3. **URL Configuration:** Site URL `http://localhost:3000` y URL de redirección `http://localhost:3000/**`.
 4. **Plantilla «Confirm signup»:** el enlace debe ser `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
 5. **Google y GitHub:** crea una app OAuth en cada uno, usando como URL de callback la que muestra Supabase (termina en `/auth/v1/callback`), y pega su Client ID y su Secret en el proveedor.
+6. **Rate Limits:** 10 peticiones cada 5 minutos por IP en «sign-ups (email/phone), sign-ins (OTP, magic link), recovery, resends and user updates». El límite de «sign-ins and token refreshes» se deja en 150, porque también cuenta las renovaciones de sesión que hace `proxy.ts`.
 
 Para usar otra URL, como la de producción, hay que añadirla en los puntos 3 y 4. No hay recuperación de contraseña ni gestión de la cuenta.
 

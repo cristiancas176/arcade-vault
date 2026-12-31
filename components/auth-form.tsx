@@ -24,6 +24,7 @@ const ERRORS: Record<string, string> = {
   email_not_confirmed: "Todavía no has confirmado tu correo.",
   weak_password: `La contraseña necesita al menos ${PASSWORD_MIN} caracteres.`,
   email_address_invalid: "Ese correo no es válido.",
+  user_already_exists: "Ese correo ya está registrado. Inicia sesión.",
   over_email_send_rate_limit:
     "Se han enviado demasiados correos. Espera un momento.",
 };
@@ -104,7 +105,7 @@ export function AuthForm({
     }
 
     // The profile is created by /auth/confirm with this username
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: { data: { username } },
@@ -114,7 +115,12 @@ export function AuthForm({
       setError(errorMessage(error.code));
       return;
     }
-    // Also the answer for an address that already has an account
+    // With confirmation on, a confirmed address is not an error for Supabase:
+    // it answers with a user without identities and sends no email
+    if (data.user?.identities?.length === 0) {
+      setError(ERRORS.user_already_exists);
+      return;
+    }
     setPassword("");
     setNotice("Revisa tu correo para confirmar la cuenta.");
   };

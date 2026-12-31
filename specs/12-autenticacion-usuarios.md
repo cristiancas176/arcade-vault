@@ -99,7 +99,7 @@ export type Session = {
 | Google o GitHub cancelado o fallido | Vuelve a `/auth` con un aviso                    |
 | Supabase sin respuesta              | Aviso genérico; el formulario conserva los datos |
 
-Tras registrarse se muestra «Revisa tu correo», el mismo mensaje si el correo ya tenía cuenta.
+Tras registrarse se muestra «Revisa tu correo». Si el correo ya tiene una cuenta confirmada, se muestra el error «Ese correo ya está registrado. Inicia sesión.». Si la cuenta aún no está confirmada, se reenvía el correo y se muestra «Revisa tu correo».
 
 ## Plan de implementación
 
@@ -164,6 +164,7 @@ Las comprobaciones en el navegador son manuales.
 - **Sí:** iniciar sesión con el correo. **No:** con el usuario.
 - **Sí:** usuario de 3 a 10 caracteres `A-Z 0-9 _` y contraseña mínima de 8.
 - **Sí:** jugar sin cuenta. Solo guardar exige sesión.
+- **Sí:** avisar de que el correo ya está registrado. Decisión del usuario durante la implementación: cualquiera puede averiguar qué correos tienen cuenta.
 - **No:** editar ni borrar puntuaciones, ni desde la interfaz ni desde la API. Así nadie se sube la marca a mano.
 - **Sí:** borrar las 4 puntuaciones anónimas. **No:** conservarlas sin cuenta asociada.
 - **Sí:** solo `localhost`. La URL de producción se añade en los paneles cuando haya despliegue.
